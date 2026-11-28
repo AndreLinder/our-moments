@@ -6,4 +6,4 @@ services:
     startCommand: gunicorn server:app
     envVars:
       - key: YANDEX_PUBLIC_KEY
-        sync: false
+        value: https://disk.yandex.ru/d/9PhebuXmim0MXQ
