@@ -46,6 +46,8 @@ function openLightbox(index) {
   renderPhoto(index);
   const photo = photos[current];
   setMedia($("lightboxImage"), $("lightboxVideo"), photo, true);
+  $("lightboxMotionToggle").hidden = !photo.motion;
+  $("lightboxMotionToggle").textContent = "Ⅱ";
   $("lightboxCaption").textContent = photo.date || "";
   $("lightbox").classList.add("open");
   $("lightbox").setAttribute("aria-hidden", "false");
@@ -55,6 +57,7 @@ function closeLightbox() {
   $("lightbox").classList.remove("open");
   $("lightbox").setAttribute("aria-hidden", "true");
   $("lightboxVideo").pause();
+  $("lightboxMotionToggle").hidden = true;
   document.body.style.overflow = "";
 }
 function renderCollections() {
@@ -113,6 +116,30 @@ $("lightboxPrev").addEventListener("click", () => openLightbox(current - 1));
 $("lightboxNext").addEventListener("click", () => openLightbox(current + 1));
 $("lightboxClose").addEventListener("click", closeLightbox);
 $("lightbox").addEventListener("click", (event) => { if (event.target === $("lightbox")) closeLightbox(); });
+$("lightboxVideo").addEventListener("ended", () => {
+  $("lightboxVideo").pause();
+  $("lightboxVideo").currentTime = 0;
+  $("lightboxVideo").style.display = "none";
+  $("lightboxImage").style.display = "block";
+  $("lightboxMotionToggle").textContent = "▶";
+});
+$("lightboxVideo").addEventListener("play", () => {
+  $("lightboxVideo").style.display = "block";
+  $("lightboxImage").style.display = "none";
+  $("lightboxMotionToggle").textContent = "Ⅱ";
+});
+$("lightboxVideo").addEventListener("pause", () => {
+  if (!$("lightboxVideo").ended) $("lightboxMotionToggle").textContent = "▶";
+});
+$("lightboxMotionToggle").addEventListener("click", () => {
+  const video = $("lightboxVideo");
+  if (video.paused) {
+    if (video.ended || video.currentTime === 0) video.currentTime = 0;
+    video.play().catch(() => {});
+  } else {
+    video.pause();
+  }
+});
 $("motionToggle").addEventListener("click", () => {
   const video = $("featuredVideo");
   if (video.paused) { video.play().catch(() => {}); $("motionToggle").textContent = "Ⅱ"; }
