@@ -85,3 +85,7 @@ h1 em, h2 em { font-family: var(--serif); font-weight: 400; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+.lightbox-media { position: relative; }
+.lightbox-motion-toggle { position: absolute; top: 18px; right: 18px; z-index: 2; }
+.lightbox-motion-toggle[hidden] { display: none; }
