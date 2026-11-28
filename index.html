@@ -55,7 +55,8 @@
     <button class="lightbox-arrow lightbox-prev" id="lightboxPrev" aria-label="Предыдущее фото">←</button>
     <div class="lightbox-media">
       <img id="lightboxImage" src="" alt="">
-      <video id="lightboxVideo" class="media-video" muted playsinline loop controls preload="metadata"></video>
+      <video id="lightboxVideo" class="media-video" muted playsinline preload="metadata"></video>
+      <button class="motion-indicator lightbox-motion-toggle" id="lightboxMotionToggle" type="button" aria-label="Повторить Live Photo" hidden>▶</button>
     </div>
     <button class="lightbox-arrow lightbox-next" id="lightboxNext" aria-label="Следующее фото">→</button>
     <div class="lightbox-caption" id="lightboxCaption"></div>
