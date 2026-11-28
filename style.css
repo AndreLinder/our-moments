@@ -29,7 +29,7 @@ h1 em, h2 em { font-family: var(--serif); font-weight: 400; }
 .section-heading h2 { font-size: clamp(42px, 6vw, 72px); line-height: .98; margin: 0; }
 .section-note { color: var(--muted); font-size: 10px; letter-spacing: .12em; }
 .featured-image-wrap { height: min(66vw, 680px); min-height: 360px; position: relative; overflow: hidden; background: #171717; }
-.featured-image-wrap > img, .featured-image-wrap > video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.featured-image-wrap > img, .featured-image-wrap > video { width: 100%; height: 100%; object-fit: contain; display: block; }
 .featured-image-wrap > img { transition: opacity .35s, transform 1s; }
 .featured-image-wrap > img.changing { opacity: .25; transform: scale(1.025); }
 .media-video { display: none !important; }
