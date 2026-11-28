@@ -4,7 +4,7 @@ from pathlib import PurePosixPath
 from urllib.parse import quote
 
 import requests
-from flask import Flask, jsonify, redirect, request, send_from_directory
+from flask import Flask, Response, jsonify, request, send_from_directory, stream_with_context
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 API = "https://cloud-api.yandex.net/v1/disk/public/resources"
@@ -141,12 +141,49 @@ def media():
         return jsonify({"error": "Недопустимый путь к файлу"}), 400
     if any(part in ("..", ".") for part in parts):
         return jsonify({"error": "Недопустимый путь к файлу"}), 400
+
+    upstream = None
     try:
         data = api_get(API + "/download", {"public_key": PUBLIC_KEY, "path": path})
         href = data.get("href")
         if not href:
             raise YandexDiskError("Яндекс Диск не вернул ссылку на скачивание")
-        return redirect(href, code=302)
+
+        headers = {}
+        if request.headers.get("Range"):
+            headers["Range"] = request.headers["Range"]
+        upstream = SESSION.get(href, headers=headers, stream=True, timeout=(10, 60))
+        if upstream.status_code not in (200, 206):
+            detail = upstream.text[:300]
+            upstream.close()
+            return jsonify({"error": f"Не удалось получить файл с Яндекс Диска: HTTP {upstream.status_code} {detail}"}), 502
+
+        response_headers = {
+            "Content-Type": upstream.headers.get("Content-Type", "application/octet-stream"),
+            "Content-Disposition": "inline",
+            "Cache-Control": "public, max-age=300",
+        }
+        for header in ("Content-Length", "Content-Range", "Accept-Ranges"):
+            if header in upstream.headers:
+                response_headers[header] = upstream.headers[header]
+
+        def generate():
+            try:
+                for chunk in upstream.iter_content(chunk_size=64 * 1024):
+                    if chunk:
+                        yield chunk
+            finally:
+                upstream.close()
+
+        return Response(
+            stream_with_context(generate()),
+            status=upstream.status_code,
+            headers=response_headers,
+        )
+    except requests.RequestException as exc:
+        if upstream is not None:
+            upstream.close()
+        return jsonify({"error": "Ошибка передачи файла с Яндекс Диска: " + str(exc)}), 502
     except YandexDiskError as exc:
         return jsonify({"error": str(exc)}), 502
 
