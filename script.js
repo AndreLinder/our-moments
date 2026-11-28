@@ -63,7 +63,19 @@ function closeLightbox() {
 function renderCollections() {
   $("thumbnailRow").innerHTML = "";
   $("photoGrid").innerHTML = "";
+  let previousDate = null;
   photos.forEach((photo, index) => {
+    const dateKey = photo.added || "1970-01-01";
+    if (dateKey !== previousDate) {
+      const divider = document.createElement("h3");
+      divider.className = "date-divider";
+      const parsed = new Date(dateKey + "T12:00:00");
+      divider.textContent = dateKey === "1970-01-01"
+        ? "Дата добавления неизвестна"
+        : parsed.toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" });
+      $("photoGrid").appendChild(divider);
+      previousDate = dateKey;
+    }
     const thumb = document.createElement("button");
     thumb.className = "thumbnail";
     thumb.type = "button";
