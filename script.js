@@ -160,10 +160,21 @@ $("motionToggle").addEventListener("click", () => {
   else { video.pause(); $("motionToggle").textContent = "▶"; }
 });
 document.addEventListener("keydown", (event) => {
-  if (!$("lightbox").classList.contains("open")) return;
-  if (event.key === "Escape") closeLightbox();
-  if (event.key === "ArrowLeft") openLightbox(current - 1);
-  if (event.key === "ArrowRight") openLightbox(current + 1);
+  const tag = event.target && event.target.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || event.target?.isContentEditable) return;
+
+  const lightboxOpen = $("lightbox").classList.contains("open");
+  if (event.key === "Escape" && lightboxOpen) {
+    closeLightbox();
+    return;
+  }
+  if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+  if (!photos.length) return;
+
+  event.preventDefault();
+  const direction = event.key === "ArrowLeft" ? -1 : 1;
+  if (lightboxOpen) openLightbox(current + direction);
+  else renderPhoto(current + direction);
 });
 let touchStartX = 0;
 $("featuredViewer").addEventListener("touchstart", e => { touchStartX = e.changedTouches[0].screenX; }, { passive: true });
