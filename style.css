@@ -103,3 +103,5 @@ h1 em, h2 em { font-family: var(--serif); font-weight: 400; }
   text-transform: uppercase;
 }
 .date-divider:first-child { margin-top: 0; }
+
+.grid-item video, .thumbnail video { display: block; width: 100%; height: 100%; object-fit: cover; }
