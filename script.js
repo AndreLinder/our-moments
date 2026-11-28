@@ -7,7 +7,8 @@ const photos = [
   { src: "https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=1800&q=85", date: "ЛЕТО 2024" },
   { src: "https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=1800&q=85", date: "ОСЕНЬ 2024" },
   { src: "https://images.unsplash.com/photo-1518837695005-2083093ee35b?auto=format&fit=crop&w=1800&q=85", date: "ЛЕТО 2025" },
-  { src: "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1800&q=85", date: "ВЕСНА 2026" }
+  { src: "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1800&q=85", date: "ВЕСНА 2026" },
+  { src: "photos/20261124_175154(0).jpg", motion: "live/motion-web.mp4", date: "НОЯБРЬ 2026" }
 ];
 
 const $ = (id) => document.getElementById(id);
