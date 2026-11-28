@@ -12,9 +12,17 @@ function setMedia(imageEl, videoEl, photo, autoplay = true) {
   videoEl.removeAttribute("src");
   videoEl.removeAttribute("poster");
   videoEl.classList.remove("visible");
-  imageEl.src = photo.src;
-  imageEl.alt = photo.date || "Фотография";
-  if (photo.motion) {
+  imageEl.src = photo.type === "video" ? "" : photo.src;
+  imageEl.alt = photo.date || (photo.type === "video" ? "Видеозапись" : "Фотография");
+  videoEl.loop = false;
+  if (photo.type === "video") {
+    videoEl.src = photo.src;
+    videoEl.classList.add("visible");
+    imageEl.style.display = "none";
+    videoEl.style.display = "block";
+    videoEl.load();
+    if (autoplay) videoEl.play().catch(() => {});
+  } else if (photo.motion) {
     videoEl.src = photo.motion;
     videoEl.poster = photo.src;
     videoEl.classList.add("visible");
@@ -37,7 +45,7 @@ function renderPhoto(index) {
   $("photoTitle").textContent = photo.title || "";
   $("currentNumber").textContent = pad(current + 1);
   $("totalNumber").textContent = pad(photos.length);
-  $("motionToggle").hidden = !photo.motion;
+  $("motionToggle").hidden = !(photo.motion || photo.type === "video");
   $("motionToggle").textContent = "Ⅱ";
   document.querySelectorAll(".thumbnail").forEach((el, i) => el.classList.toggle("active", i === current));
 }
@@ -46,7 +54,7 @@ function openLightbox(index) {
   renderPhoto(index);
   const photo = photos[current];
   setMedia($("lightboxImage"), $("lightboxVideo"), photo, true);
-  $("lightboxMotionToggle").hidden = !photo.motion;
+  $("lightboxMotionToggle").hidden = !(photo.motion || photo.type === "video");
   $("lightboxMotionToggle").textContent = "Ⅱ";
   $("lightboxCaption").textContent = photo.date || "";
   $("lightbox").classList.add("open");
@@ -79,9 +87,10 @@ function renderCollections() {
     const thumb = document.createElement("button");
     thumb.className = "thumbnail";
     thumb.type = "button";
-    const thumbImage = document.createElement("img");
+    const thumbImage = document.createElement(photo.type === "video" ? "video" : "img");
     thumbImage.src = photo.src;
     thumbImage.alt = "";
+    if (photo.type === "video") { thumbImage.muted = true; thumbImage.playsInline = true; thumbImage.preload = "metadata"; }
     thumb.appendChild(thumbImage);
     thumb.addEventListener("click", () => renderPhoto(index));
     $("thumbnailRow").appendChild(thumb);
@@ -89,12 +98,13 @@ function renderCollections() {
     const item = document.createElement("button");
     item.className = "grid-item";
     item.type = "button";
-    const image = document.createElement("img");
+    const image = document.createElement(photo.type === "video" ? "video" : "img");
     image.src = photo.src;
     image.loading = "lazy";
-    image.alt = photo.date || "Фотография";
+    image.alt = photo.date || (photo.type === "video" ? "Видеозапись" : "Фотография");
+    if (photo.type === "video") { image.muted = true; image.playsInline = true; image.preload = "metadata"; }
     item.appendChild(image);
-    if (photo.motion) {
+    if (photo.motion || photo.type === "video") {
       const marker = document.createElement("span");
       marker.className = "grid-motion";
       marker.textContent = "▶";
@@ -130,11 +140,12 @@ $("lightboxClose").addEventListener("click", closeLightbox);
 $("lightbox").addEventListener("click", (event) => { if (event.target === $("lightbox")) closeLightbox(); });
 $("lightboxVideo").addEventListener("ended", () => {
   $("lightboxVideo").pause();
+  $("lightboxMotionToggle").textContent = "▶";
+  if (photos[current]?.type === "video") return;
   $("lightboxVideo").currentTime = 0;
   $("lightboxVideo").classList.remove("visible");
   $("lightboxVideo").style.display = "none";
   $("lightboxImage").style.display = "block";
-  $("lightboxMotionToggle").textContent = "▶";
 });
 $("lightboxVideo").addEventListener("play", () => {
   $("lightboxVideo").classList.add("visible");
@@ -156,7 +167,11 @@ $("lightboxMotionToggle").addEventListener("click", () => {
 });
 $("motionToggle").addEventListener("click", () => {
   const video = $("featuredVideo");
-  if (video.paused) { video.play().catch(() => {}); $("motionToggle").textContent = "Ⅱ"; }
+  if (video.paused) {
+    if (video.ended || video.currentTime === 0) video.currentTime = 0;
+    video.play().catch(() => {});
+    $("motionToggle").textContent = "Ⅱ";
+  }
   else { video.pause(); $("motionToggle").textContent = "▶"; }
 });
 document.addEventListener("keydown", (event) => {
