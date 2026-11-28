@@ -8,6 +8,7 @@ import subprocess
 ROOT = Path(__file__).resolve().parent
 PHOTO_DIR = ROOT / "photos"
 LIVE_DIR = ROOT / "live"
+VIDEO_DIR = ROOT / "videos"
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".avif"}
 VIDEO_EXTENSIONS = {".mp4", ".webm", ".mov"}
 
@@ -43,6 +44,16 @@ def main():
                 if matches:
                     entry["motion"] = matches[0].relative_to(ROOT).as_posix()
             entries.append(entry)
+
+    if VIDEO_DIR.exists():
+        for video in sorted(VIDEO_DIR.rglob("*"), key=lambda p: str(p).lower()):
+            if not video.is_file() or video.suffix.lower() not in VIDEO_EXTENSIONS:
+                continue
+            entries.append({
+                "src": video.relative_to(ROOT).as_posix(),
+                "type": "video",
+                "added": added_date(video)
+            })
 
     entries.sort(key=lambda item: (item["added"], item["src"].lower()), reverse=True)
 
