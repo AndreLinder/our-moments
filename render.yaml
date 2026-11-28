@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: our-moments-cloud
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn server:app
+    envVars:
+      - key: YANDEX_PUBLIC_KEY
+        sync: false
