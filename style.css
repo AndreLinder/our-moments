@@ -70,6 +70,7 @@ h1 em, h2 em { font-family: var(--serif); font-weight: 400; }
 @media (max-width: 700px) {
   .topbar { padding: 21px 6vw; }
   .intro { padding: 110px 7vw 80px; min-height: 90svh; } .intro-image { background-position: 58% center; }
+  h1 { font-size: clamp(40px, 10.5vw, 64px); }
   .intro-footer { left: 7vw; right: 7vw; font-size: 8px; }
   .gallery-section, .archive-section { padding: 85px 7vw 70px; }
   .section-heading { margin-bottom: 26px; }
