@@ -119,11 +119,13 @@ $("lightbox").addEventListener("click", (event) => { if (event.target === $("lig
 $("lightboxVideo").addEventListener("ended", () => {
   $("lightboxVideo").pause();
   $("lightboxVideo").currentTime = 0;
+  $("lightboxVideo").classList.remove("visible");
   $("lightboxVideo").style.display = "none";
   $("lightboxImage").style.display = "block";
   $("lightboxMotionToggle").textContent = "▶";
 });
 $("lightboxVideo").addEventListener("play", () => {
+  $("lightboxVideo").classList.add("visible");
   $("lightboxVideo").style.display = "block";
   $("lightboxImage").style.display = "none";
   $("lightboxMotionToggle").textContent = "Ⅱ";
