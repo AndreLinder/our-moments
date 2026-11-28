@@ -17,12 +17,14 @@ const pad = (n) => String(n).padStart(2, "0");
 function setMedia(imageEl, videoEl, photo, autoplay = true) {
   videoEl.pause();
   videoEl.removeAttribute("src");
+  videoEl.removeAttribute("poster");
   videoEl.classList.remove("visible");
   imageEl.classList.remove("hidden-media");
   imageEl.src = photo.src;
   imageEl.alt = photo.date || "Фотография";
   if (photo.motion) {
     videoEl.src = photo.motion;
+    videoEl.poster = photo.src;
     videoEl.classList.add("visible");
     imageEl.style.display = "none";
     videoEl.style.display = "block";
