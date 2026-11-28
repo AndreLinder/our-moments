@@ -1,7 +1,3 @@
-/*
-  Галерея загружает список фотографий из photos.json.
-  Этот файл автоматически создаётся generate_manifest.py при сборке на Render.
-*/
 const $ = (id) => document.getElementById(id);
 let photos = [];
 let current = 0;
@@ -24,7 +20,6 @@ function setMedia(imageEl, videoEl, photo, autoplay = true) {
     if (autoplay) videoEl.play().catch(() => {});
   } else if (photo.motion) {
     videoEl.src = photo.motion;
-    videoEl.poster = photo.src;
     videoEl.classList.add("visible");
     imageEl.style.display = "none";
     videoEl.style.display = "block";
@@ -119,14 +114,15 @@ function renderCollections() {
 }
 async function loadPhotos() {
   try {
-    const response = await fetch("photos.json", { cache: "no-store" });
-    if (!response.ok) throw new Error("Не удалось загрузить photos.json");
-    photos = await response.json();
-    if (!Array.isArray(photos)) throw new Error("Неверный формат photos.json");
+    const response = await fetch("/api/photos", { cache: "no-store" });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Не удалось загрузить список файлов");
+    photos = data;
+    if (!Array.isArray(photos)) throw new Error("Неверный формат ответа сервера");
     renderCollections();
   } catch (error) {
     console.error(error);
-    $("photoGrid").textContent = "Не удалось загрузить фотографии.";
+    $("photoGrid").textContent = "Не удалось загрузить фотографии: " + error.message;
     $("archiveCount").textContent = "";
   }
 }
@@ -170,9 +166,7 @@ $("lightboxMotionToggle").addEventListener("click", () => {
   if (video.paused) {
     if (video.ended || video.currentTime === 0) video.currentTime = 0;
     video.play().catch(() => {});
-  } else {
-    video.pause();
-  }
+  } else video.pause();
 });
 $("motionToggle").addEventListener("click", () => {
   const video = $("featuredVideo");
@@ -180,21 +174,15 @@ $("motionToggle").addEventListener("click", () => {
     if (video.ended || video.currentTime === 0) video.currentTime = 0;
     video.play().catch(() => {});
     $("motionToggle").textContent = "Ⅱ";
-  }
-  else { video.pause(); $("motionToggle").textContent = "▶"; }
+  } else { video.pause(); $("motionToggle").textContent = "▶"; }
 });
 document.addEventListener("keydown", (event) => {
   const tag = event.target && event.target.tagName;
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || event.target?.isContentEditable) return;
-
   const lightboxOpen = $("lightbox").classList.contains("open");
-  if (event.key === "Escape" && lightboxOpen) {
-    closeLightbox();
-    return;
-  }
+  if (event.key === "Escape" && lightboxOpen) { closeLightbox(); return; }
   if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
   if (!photos.length) return;
-
   event.preventDefault();
   const direction = event.key === "ArrowLeft" ? -1 : 1;
   if (lightboxOpen) openLightbox(current + direction);
