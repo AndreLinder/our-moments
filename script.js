@@ -138,6 +138,15 @@ $("lightboxPrev").addEventListener("click", () => openLightbox(current - 1));
 $("lightboxNext").addEventListener("click", () => openLightbox(current + 1));
 $("lightboxClose").addEventListener("click", closeLightbox);
 $("lightbox").addEventListener("click", (event) => { if (event.target === $("lightbox")) closeLightbox(); });
+$("featuredVideo").addEventListener("ended", () => {
+  $("featuredVideo").pause();
+  $("motionToggle").textContent = "▶";
+  if (photos[current]?.type === "video") return;
+  $("featuredVideo").currentTime = 0;
+  $("featuredVideo").classList.remove("visible");
+  $("featuredVideo").style.display = "none";
+  $("featuredImage").style.display = "block";
+});
 $("lightboxVideo").addEventListener("ended", () => {
   $("lightboxVideo").pause();
   $("lightboxMotionToggle").textContent = "▶";
