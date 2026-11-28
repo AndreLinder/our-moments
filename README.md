@@ -1,53 +1,47 @@
-# OUR MOMENTS — starter
+# Наш альбом
 
-A lightweight static photo album made with plain HTML, CSS and JavaScript.
+Статический фотоальбом на HTML, CSS и JavaScript. Сборка и установка зависимостей не нужны.
 
-## Run locally
+## Запуск
 
-Open `index.html` in a browser. No build step or package installation is required.
-
-For a local development server, use VS Code Live Server or run:
+Откройте `index.html` в браузере. Для локального сервера можно использовать VS Code Live Server или команду:
 
 ```bash
 python -m http.server 8000
 ```
 
-Then open `http://localhost:8000`.
+## Добавление обычных фото
 
-## Add your own photos
+1. Поместите изображения в папку `photos/`.
+2. Добавьте запись в массив `photos` в файле `script.js`:
 
-1. Put image files into `photos/`, for example `photos/2026/`.
-2. Open `script.js`.
-3. Add an entry to the `photos` array:
+```js
+{ src: "photos/2026/photo-005.jpg", date: "ИЮНЬ 2026" }
+```
+
+## Добавление Motion Photo
+
+Сохраните фотографию в JPG, а её видеофрагмент экспортируйте отдельно в MP4. Положите файлы, например, в `photos/` и `live/`.
+
+Добавьте обе ссылки в одну запись:
 
 ```js
 {
   src: "photos/2026/photo-005.jpg",
-  date: "JUNE 2026",
-  location: "MOSCOW",
-  title: "A summer evening"
+  motion: "live/photo-005.mp4",
+  date: "ИЮНЬ 2026"
 }
 ```
 
-4. Commit and push to GitHub. Render will publish the changes automatically.
+В альбоме JPG будет служить фотографией-превью, а MP4 — воспроизводимым движением. Видео запускается без звука; в полноэкранном просмотре доступны элементы управления.
 
-The initial images are remote demo photos from Unsplash. Replace them with your own files before publishing the gift.
+## Публикация на Render
 
-## Deploy to Render
+1. Подключите репозиторий к Render как Static Site.
+2. Build Command оставьте пустой.
+3. Publish Directory: `.`.
+4. После каждого коммита Render обновит сайт автоматически.
 
-1. Push this folder to a GitHub repository.
-2. In Render, choose **New → Static Site**.
-3. Connect the repository.
-4. Set **Build Command** to empty / none.
-5. Set **Publish Directory** to `.`.
-6. Deploy.
+## Важно
 
-No server, database, environment variables or build command are needed.
-
-## Important notes
-
-- This is a public site. Anyone with its URL can view the photos.
-- Do not commit photos you do not want publicly accessible.
-- Keep image files reasonably sized (recommended: JPEG/WebP, around 2000–3000 px on the long edge).
-- For Live Photos, the next iteration can add paired still-image + MP4 support.
-- A custom domain can be connected in Render later. Use that permanent URL for the printed QR code.
+Сайт будет публичным: любой человек со ссылкой сможет просматривать опубликованные фото. Не загружайте личные файлы, которые не должны быть доступны посторонним.
