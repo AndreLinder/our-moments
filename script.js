@@ -21,9 +21,18 @@ function setMedia(imageEl, videoEl, photo, loader, autoplay = true) {
     videoEl.preload = "auto";
     videoEl.src = videoSource;
     videoEl.classList.add("visible");
-    imageEl.style.display = "none";
-    videoEl.style.display = "block";
-    loader.hidden = false;
+    if (isRegularVideo) {
+      imageEl.style.display = "none";
+      videoEl.style.display = "block";
+      videoEl.style.opacity = "1";
+      loader.hidden = false;
+    } else {
+      // Motion Photo: keep the still image visible while its short video loads.
+      imageEl.style.display = "block";
+      videoEl.style.display = "block";
+      videoEl.style.opacity = "0";
+      loader.hidden = true;
+    }
     videoEl.load();
     if (autoplay && !isRegularVideo) videoEl.play().catch(() => {});
   } else {
@@ -194,7 +203,7 @@ $("lightboxVideo").addEventListener("ended", () => {
 $("lightboxVideo").addEventListener("play", () => {
   $("lightboxVideo").classList.add("visible");
   $("lightboxVideo").style.display = "block";
-  $("lightboxImage").style.display = "none";
+  if (photos[current]?.type === "video") $("lightboxImage").style.display = "none";
   $("lightboxMotionToggle").textContent = "Ⅱ";
 });
 $("lightboxVideo").addEventListener("pause", () => {
@@ -241,8 +250,24 @@ function bindVideoLoader(videoId, loaderId) {
   video.addEventListener("waiting", () => { loader.hidden = false; });
   video.addEventListener("stalled", () => { if (video.readyState < 3) loader.hidden = false; });
   video.addEventListener("canplay", () => { loader.hidden = true; });
-  video.addEventListener("playing", () => { loader.hidden = true; });
+  video.addEventListener("playing", () => {
+    loader.hidden = true;
+    const isFeatured = videoId === "featuredVideo";
+    const photo = photos[current];
+    if (photo?.motion && photo.type !== "video") {
+      const image = $(isFeatured ? "featuredImage" : "lightboxImage");
+      video.style.opacity = "1";
+      image.style.display = "none";
+    }
+  });
   video.addEventListener("error", () => {
+    if (photos[current]?.motion && photos[current]?.type !== "video") {
+      loader.hidden = true;
+      video.style.display = "none";
+      const image = $(videoId === "featuredVideo" ? "featuredImage" : "lightboxImage");
+      image.style.display = "block";
+      return;
+    }
     loader.hidden = false;
     loader.textContent = "Не удалось загрузить видео";
     loader.classList.add("media-loader-error");
