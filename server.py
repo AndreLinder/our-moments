@@ -56,6 +56,8 @@ def list_folder(path):
             "limit": 1000,
             "offset": offset,
             "sort": "name",
+            "preview_size": "500x500",
+            "preview_crop": "false",
         })
         embedded = data.get("_embedded") or {}
         page = embedded.get("items") or []
@@ -103,6 +105,7 @@ def build_manifest():
             continue
         entry = {
             "src": "/media?path=" + quote(path, safe="/"),
+            "thumb": item.get("preview") or None,
             "added": iso_date(item),
             "type": "photo",
         }
