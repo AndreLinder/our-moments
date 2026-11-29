@@ -152,3 +152,31 @@ h1 em, h2 em { font-family: var(--serif); font-weight: 400; }
 @media (prefers-reduced-motion: reduce) {
   .photo-transition-out { display: none !important; }
 }
+
+
+/* Keep Motion Photo video layered over its still image, not beside it. */
+#featuredImageWrap > video,
+#lightboxMedia > video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: auto;
+  object-fit: contain;
+}
+#lightboxMedia > img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  margin: auto;
+  object-fit: contain;
+}
+#lightboxMedia > .photo-transition-out {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+}
