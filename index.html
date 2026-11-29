@@ -32,7 +32,8 @@
       <div class="featured-viewer" id="featuredViewer">
         <div class="featured-image-wrap">
           <img id="featuredImage" src="" alt="">
-          <video id="featuredVideo" class="media-video" muted playsinline preload="metadata"></video>
+          <video id="featuredVideo" class="media-video" playsinline preload="auto"></video>
+          <div class="media-loader" id="featuredLoader" hidden>ЗАГРУЗКА ВИДЕО</div>
           <div class="image-vignette"></div>
           <div class="image-meta"><span id="photoDate"></span><span id="photoLocation"></span></div>
           <button class="motion-indicator" id="motionToggle" type="button" aria-label="Воспроизвести движение" hidden>▶</button>
@@ -55,7 +56,8 @@
     <button class="lightbox-arrow lightbox-prev" id="lightboxPrev" aria-label="Предыдущее фото">←</button>
     <div class="lightbox-media">
       <img id="lightboxImage" src="" alt="">
-      <video id="lightboxVideo" class="media-video" muted playsinline preload="metadata"></video>
+      <video id="lightboxVideo" class="media-video" playsinline preload="auto"></video>
+      <div class="media-loader" id="lightboxLoader" hidden>ЗАГРУЗКА ВИДЕО</div>
       <button class="motion-indicator lightbox-motion-toggle" id="lightboxMotionToggle" type="button" aria-label="Повторить Live Photo" hidden>▶</button>
     </div>
     <button class="lightbox-arrow lightbox-next" id="lightboxNext" aria-label="Следующее фото">→</button>
