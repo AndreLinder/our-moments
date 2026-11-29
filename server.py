@@ -1,4 +1,6 @@
 import os
+import time
+import threading
 from datetime import datetime
 from pathlib import PurePosixPath
 from urllib.parse import quote
@@ -15,6 +17,11 @@ FOLDERS = ("photos", "videos", "live")
 SESSION = requests.Session()
 SESSION.headers.update({"User-Agent": "OurMomentsGallery/1.0"})
 app = Flask(__name__, static_folder=None)
+
+# In-memory manifest cache: avoids recursively listing Yandex Disk on every visit.
+MANIFEST_CACHE_TTL = int(os.environ.get("MANIFEST_CACHE_TTL", "300"))
+_manifest_cache = {"data": None, "created_at": 0.0}
+_manifest_lock = threading.Lock()
 
 
 class YandexDiskError(Exception):
@@ -125,10 +132,39 @@ def health():
 
 @app.get("/api/photos")
 def photos():
-    try:
-        return jsonify(build_manifest())
-    except YandexDiskError as exc:
-        return jsonify({"error": str(exc)}), 502
+    now = time.monotonic()
+    cached = _manifest_cache["data"]
+    if cached is not None and now - _manifest_cache["created_at"] < MANIFEST_CACHE_TTL:
+        response = jsonify(cached)
+        response.headers["Cache-Control"] = "public, max-age=60"
+        response.headers["X-Manifest-Cache"] = "HIT"
+        return response
+
+    # Only one request rebuilds the manifest; concurrent visitors wait for it.
+    with _manifest_lock:
+        now = time.monotonic()
+        cached = _manifest_cache["data"]
+        if cached is not None and now - _manifest_cache["created_at"] < MANIFEST_CACHE_TTL:
+            response = jsonify(cached)
+            response.headers["Cache-Control"] = "public, max-age=60"
+            response.headers["X-Manifest-Cache"] = "HIT"
+            return response
+        try:
+            manifest = build_manifest()
+            _manifest_cache["data"] = manifest
+            _manifest_cache["created_at"] = time.monotonic()
+            response = jsonify(manifest)
+            response.headers["Cache-Control"] = "public, max-age=60"
+            response.headers["X-Manifest-Cache"] = "MISS"
+            return response
+        except YandexDiskError as exc:
+            # Keep the last good album available during temporary Yandex API failures.
+            if cached is not None:
+                response = jsonify(cached)
+                response.headers["Cache-Control"] = "public, max-age=30"
+                response.headers["X-Manifest-Cache"] = "STALE"
+                return response
+            return jsonify({"error": str(exc)}), 502
 
 
 @app.get("/media")
