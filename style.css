@@ -105,3 +105,36 @@ h1 em, h2 em { font-family: var(--serif); font-weight: 400; }
 .date-divider:first-child { margin-top: 0; }
 
 .grid-item video, .thumbnail video { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+
+/* Video loading feedback */
+.media-loader {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 13px;
+  background: rgba(8,8,8,.72);
+  color: rgba(255,255,255,.82);
+  font-size: 11px;
+  letter-spacing: .12em;
+  pointer-events: none;
+}
+.media-loader[hidden] { display: none; }
+.media-loader::before {
+  content: "";
+  width: 34px;
+  height: 34px;
+  border: 2px solid rgba(255,255,255,.2);
+  border-top-color: #d8c7a8;
+  border-radius: 50%;
+  animation: mediaSpin .8s linear infinite;
+}
+.media-loader-error::before { display: none; }
+@keyframes mediaSpin { to { transform: rotate(360deg); } }
+.featured-image-wrap, .lightbox-media { position: relative; }
+.featured-image-wrap > .media-loader { position: absolute; }
+.lightbox-media > .media-loader { position: absolute; width: 100%; height: 100%; }
