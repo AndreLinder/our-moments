@@ -3,28 +3,29 @@ let photos = [];
 let current = 0;
 const pad = (n) => String(n).padStart(2, "0");
 
-function setMedia(imageEl, videoEl, photo, autoplay = true) {
+function setMedia(imageEl, videoEl, photo, loader, autoplay = true) {
   videoEl.pause();
   videoEl.removeAttribute("src");
-  videoEl.removeAttribute("poster");
   videoEl.classList.remove("visible");
+  loader.hidden = true;
   imageEl.src = photo.type === "video" ? "" : photo.src;
   imageEl.alt = photo.date || (photo.type === "video" ? "Видеозапись" : "Фотография");
-  videoEl.loop = false;
-  if (photo.type === "video") {
-    videoEl.src = photo.src;
+  const isRegularVideo = photo.type === "video";
+  const videoSource = isRegularVideo ? photo.src : photo.motion;
+  if (videoSource) {
+    videoEl.muted = !isRegularVideo;
+    videoEl.defaultMuted = !isRegularVideo;
+    videoEl.controls = isRegularVideo;
+    videoEl.loop = false;
+    videoEl.playsInline = true;
+    videoEl.preload = "auto";
+    videoEl.src = videoSource;
     videoEl.classList.add("visible");
     imageEl.style.display = "none";
     videoEl.style.display = "block";
+    loader.hidden = false;
     videoEl.load();
-    if (autoplay) videoEl.play().catch(() => {});
-  } else if (photo.motion) {
-    videoEl.src = photo.motion;
-    videoEl.classList.add("visible");
-    imageEl.style.display = "none";
-    videoEl.style.display = "block";
-    videoEl.load();
-    if (autoplay) videoEl.play().catch(() => {});
+    if (autoplay && !isRegularVideo) videoEl.play().catch(() => {});
   } else {
     imageEl.style.display = "block";
     videoEl.style.display = "none";
@@ -34,7 +35,7 @@ function renderPhoto(index) {
   if (!photos.length) return;
   current = (index + photos.length) % photos.length;
   const photo = photos[current];
-  setMedia($("featuredImage"), $("featuredVideo"), photo, true);
+  setMedia($("featuredImage"), $("featuredVideo"), photo, $("featuredLoader"), true);
   $("photoDate").textContent = photo.date || "";
   $("photoLocation").textContent = photo.location || "";
   $("photoTitle").textContent = photo.title || "";
@@ -48,7 +49,7 @@ function openLightbox(index) {
   if (!photos.length) return;
   renderPhoto(index);
   const photo = photos[current];
-  setMedia($("lightboxImage"), $("lightboxVideo"), photo, true);
+  setMedia($("lightboxImage"), $("lightboxVideo"), photo, $("lightboxLoader"), true);
   $("lightboxMotionToggle").hidden = !(photo.motion || photo.type === "video");
   $("lightboxMotionToggle").textContent = "Ⅱ";
   $("lightboxCaption").textContent = photo.date || "";
@@ -60,6 +61,7 @@ function closeLightbox() {
   $("lightbox").classList.remove("open");
   $("lightbox").setAttribute("aria-hidden", "true");
   $("lightboxVideo").pause();
+  $("lightboxLoader").hidden = true;
   $("lightboxMotionToggle").hidden = true;
   document.body.style.overflow = "";
 }
@@ -195,3 +197,20 @@ $("featuredViewer").addEventListener("touchend", e => {
   if (Math.abs(delta) > 45) renderPhoto(current + (delta < 0 ? 1 : -1));
 }, { passive: true });
 loadPhotos();
+
+
+function bindVideoLoader(videoId, loaderId) {
+  const video = $(videoId);
+  const loader = $(loaderId);
+  video.addEventListener("waiting", () => { loader.hidden = false; });
+  video.addEventListener("stalled", () => { if (video.readyState < 3) loader.hidden = false; });
+  video.addEventListener("canplay", () => { loader.hidden = true; });
+  video.addEventListener("playing", () => { loader.hidden = true; });
+  video.addEventListener("error", () => {
+    loader.hidden = false;
+    loader.textContent = "Не удалось загрузить видео";
+    loader.classList.add("media-loader-error");
+  });
+}
+bindVideoLoader("featuredVideo", "featuredLoader");
+bindVideoLoader("lightboxVideo", "lightboxLoader");
