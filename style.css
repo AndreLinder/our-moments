@@ -138,3 +138,17 @@ h1 em, h2 em { font-family: var(--serif); font-weight: 400; }
 .featured-image-wrap, .lightbox-media { position: relative; }
 .featured-image-wrap > .media-loader { position: absolute; }
 .lightbox-media > .media-loader { position: absolute; width: 100%; height: 100%; }
+
+
+/* Cinematic photo-to-photo transitions */
+#featuredImageWrap, #lightboxMedia { overflow: hidden; }
+#featuredImageWrap > img, #featuredImageWrap > video,
+#lightboxMedia > img, #lightboxMedia > video {
+  will-change: opacity, transform, filter;
+}
+.photo-transition-out {
+  will-change: opacity, transform, filter;
+}
+@media (prefers-reduced-motion: reduce) {
+  .photo-transition-out { display: none !important; }
+}
