@@ -70,14 +70,14 @@ function navigatePhoto(index, direction, inLightbox = false) {
   const newVideo = $(inLightbox ? "lightboxVideo" : "featuredVideo");
   const incoming = newVideo.style.display !== "none" ? newVideo : newImage;
   incoming.animate([
-    { opacity: 0, transform: `translateX(${direction * -22}px) scale(.985)`, filter: "blur(5px)" },
+    { opacity: 0, transform: `translateX(${direction * 22}px) scale(.985)`, filter: "blur(5px)" },
     { opacity: 1, transform: "translateX(0) scale(1)", filter: "blur(0)" }
   ], { duration: 460, easing: "cubic-bezier(.22,.7,.2,1)", fill: "both" });
 
   if (outgoing) {
     outgoing.animate([
       { opacity: 1, transform: "translateX(0) scale(1)", filter: "blur(0)" },
-      { opacity: .12, transform: `translateX(${direction * 46}px) scale(.975)`, filter: "blur(7px)" }
+      { opacity: .12, transform: `translateX(${direction * -46}px) scale(.975)`, filter: "blur(7px)" }
     ], { duration: 460, easing: "cubic-bezier(.4,0,.7,.3)", fill: "forwards" })
       .onfinish = () => outgoing.remove();
   }
