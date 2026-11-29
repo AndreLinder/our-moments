@@ -19,6 +19,8 @@ function preloadUpcoming() {
 function setMedia(imageEl, videoEl, photo, loader, autoplay = true) {
   videoEl.pause();
   videoEl.removeAttribute("src");
+  videoEl.removeAttribute("data-motion-src");
+  videoEl.load();
   videoEl.classList.remove("visible");
   loader.hidden = true;
   imageEl.src = photo.type === "video" ? "" : photo.src;
@@ -31,23 +33,24 @@ function setMedia(imageEl, videoEl, photo, loader, autoplay = true) {
     videoEl.controls = isRegularVideo;
     videoEl.loop = false;
     videoEl.playsInline = true;
-    videoEl.preload = "auto";
-    videoEl.src = videoSource;
-    videoEl.classList.add("visible");
+    videoEl.preload = isRegularVideo ? "auto" : "none";
+    videoEl.classList.toggle("visible", isRegularVideo);
     if (isRegularVideo) {
+      videoEl.src = videoSource;
       imageEl.style.display = "none";
       videoEl.style.display = "block";
       videoEl.style.opacity = "1";
       loader.hidden = false;
+      videoEl.load();
     } else {
-      // Motion Photo: keep the still image visible while its short video loads.
+      // Motion Photo is completely dormant until the user presses Play.
+      videoEl.dataset.motionSrc = videoSource;
       imageEl.style.display = "block";
+      videoEl.style.opacity = "1";
       videoEl.style.display = "block";
-      videoEl.style.opacity = "0";
+      videoEl.style.display = "none";
       loader.hidden = true;
     }
-    videoEl.load();
-    if (autoplay && !isRegularVideo) videoEl.play().catch(() => {});
   } else {
     imageEl.style.display = "block";
     videoEl.style.display = "none";
@@ -64,7 +67,7 @@ function renderPhoto(index) {
   $("currentNumber").textContent = pad(current + 1);
   $("totalNumber").textContent = pad(photos.length);
   $("motionToggle").hidden = !(photo.motion || photo.type === "video");
-  $("motionToggle").textContent = "Ⅱ";
+  $("motionToggle").textContent = "▶";
   document.querySelectorAll(".thumbnail").forEach((el, i) => el.classList.toggle("active", i === current));
   preloadUpcoming();
 }
@@ -111,7 +114,7 @@ function openLightbox(index) {
   const photo = photos[current];
   setMedia($("lightboxImage"), $("lightboxVideo"), photo, $("lightboxLoader"), true);
   $("lightboxMotionToggle").hidden = !(photo.motion || photo.type === "video");
-  $("lightboxMotionToggle").textContent = "Ⅱ";
+  $("lightboxMotionToggle").textContent = "▶";
   $("lightboxCaption").textContent = photo.date || "";
   $("lightbox").classList.add("open");
   $("lightbox").setAttribute("aria-hidden", "false");
@@ -226,20 +229,48 @@ $("lightboxVideo").addEventListener("play", () => {
 $("lightboxVideo").addEventListener("pause", () => {
   if (!$("lightboxVideo").ended) $("lightboxMotionToggle").textContent = "▶";
 });
-$("lightboxMotionToggle").addEventListener("click", () => {
-  const video = $("lightboxVideo");
+function toggleMotion(videoId, toggleId, imageId, loaderId) {
+  const video = $(videoId);
+  const photo = photos[current];
+  if (!photo) return;
+
+  // Regular videos already have a source and retain their native controls.
+  if (photo.type === "video") {
+    if (video.paused) video.play().catch(() => {});
+    else video.pause();
+    return;
+  }
+
   if (video.paused) {
-    if (video.ended || video.currentTime === 0) video.currentTime = 0;
-    video.play().catch(() => {});
-  } else video.pause();
+    const motionSrc = video.dataset.motionSrc || photo.motion;
+    if (!motionSrc) return;
+    if (!video.getAttribute("src")) {
+      video.dataset.motionSrc = motionSrc;
+      video.preload = "auto";
+      video.src = motionSrc;
+      video.load();
+      $(loaderId).hidden = false;
+    }
+    if (video.ended) video.currentTime = 0;
+    video.play().catch(() => {
+      $(loaderId).hidden = true;
+    });
+    $(toggleId).textContent = "Ⅱ";
+  } else {
+    video.pause();
+    $(toggleId).textContent = "▶";
+    // Pausing a Motion Photo returns to its still frame.
+    video.style.display = "none";
+    video.classList.remove("visible");
+    $(imageId).style.display = "block";
+    $(loaderId).hidden = true;
+  }
+}
+$("lightboxMotionToggle").addEventListener("click", () => {
+  toggleMotion("lightboxVideo", "lightboxMotionToggle", "lightboxImage", "lightboxLoader");
 });
 $("motionToggle").addEventListener("click", () => {
-  const video = $("featuredVideo");
-  if (video.paused) {
-    if (video.ended || video.currentTime === 0) video.currentTime = 0;
-    video.play().catch(() => {});
-    $("motionToggle").textContent = "Ⅱ";
-  } else { video.pause(); $("motionToggle").textContent = "▶"; }
+  toggleMotion("featuredVideo", "motionToggle", "featuredImage", "featuredLoader");
 });
 document.addEventListener("keydown", (event) => {
   const tag = event.target && event.target.tagName;
