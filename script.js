@@ -247,8 +247,14 @@ loadPhotos();
 function bindVideoLoader(videoId, loaderId) {
   const video = $(videoId);
   const loader = $(loaderId);
-  video.addEventListener("waiting", () => { loader.hidden = false; });
-  video.addEventListener("stalled", () => { if (video.readyState < 3) loader.hidden = false; });
+  video.addEventListener("waiting", () => {
+    if (photos[current]?.motion && photos[current]?.type !== "video") return;
+    loader.hidden = false;
+  });
+  video.addEventListener("stalled", () => {
+    if (photos[current]?.motion && photos[current]?.type !== "video") return;
+    if (video.readyState < 3) loader.hidden = false;
+  });
   video.addEventListener("canplay", () => { loader.hidden = true; });
   video.addEventListener("playing", () => {
     loader.hidden = true;
