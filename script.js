@@ -1,7 +1,20 @@
 const $ = (id) => document.getElementById(id);
 let photos = [];
 let current = 0;
+const preloadedImages = new Set();
 const pad = (n) => String(n).padStart(2, "0");
+
+function preloadUpcoming() {
+  if (!photos.length) return;
+  for (let offset = 1; offset <= 2; offset++) {
+    const photo = photos[(current + offset) % photos.length];
+    if (!photo || photo.type === "video" || preloadedImages.has(photo.src)) continue;
+    preloadedImages.add(photo.src);
+    const image = new Image();
+    image.decoding = "async";
+    image.src = photo.src;
+  }
+}
 
 function setMedia(imageEl, videoEl, photo, loader, autoplay = true) {
   videoEl.pause();
@@ -53,6 +66,7 @@ function renderPhoto(index) {
   $("motionToggle").hidden = !(photo.motion || photo.type === "video");
   $("motionToggle").textContent = "Ⅱ";
   document.querySelectorAll(".thumbnail").forEach((el, i) => el.classList.toggle("active", i === current));
+  preloadUpcoming();
 }
 function navigatePhoto(index, direction, inLightbox = false) {
   const container = $(inLightbox ? "lightboxMedia" : "featuredImageWrap");
@@ -131,6 +145,7 @@ function renderCollections() {
     thumb.className = "thumbnail";
     thumb.type = "button";
     const thumbImage = document.createElement(photo.type === "video" ? "video" : "img");
+    if (photo.type !== "video") thumbImage.loading = "lazy";
     thumbImage.src = photo.src;
     thumbImage.alt = "";
     if (photo.type === "video") { thumbImage.muted = true; thumbImage.playsInline = true; thumbImage.preload = "metadata"; }
@@ -167,6 +182,8 @@ async function loadPhotos() {
     if (!response.ok) throw new Error(data.error || "Не удалось загрузить список файлов");
     photos = data;
     if (!Array.isArray(photos)) throw new Error("Неверный формат ответа сервера");
+    photos.sort((a, b) => (b.added || "").localeCompare(a.added || ""));
+    preloadedImages.clear();
     renderCollections();
   } catch (error) {
     console.error(error);
