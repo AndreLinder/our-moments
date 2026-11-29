@@ -45,6 +45,43 @@ function renderPhoto(index) {
   $("motionToggle").textContent = "Ⅱ";
   document.querySelectorAll(".thumbnail").forEach((el, i) => el.classList.toggle("active", i === current));
 }
+function navigatePhoto(index, direction, inLightbox = false) {
+  const container = $(inLightbox ? "lightboxMedia" : "featuredImageWrap");
+  const oldImage = $(inLightbox ? "lightboxImage" : "featuredImage");
+  let outgoing = null;
+  if (oldImage && oldImage.style.display !== "none" && oldImage.src) {
+    outgoing = oldImage.cloneNode(false);
+    outgoing.removeAttribute("id");
+    outgoing.className = "photo-transition-out";
+    outgoing.style.display = "block";
+    outgoing.style.position = "absolute";
+    outgoing.style.inset = "0";
+    outgoing.style.width = "100%";
+    outgoing.style.height = "100%";
+    outgoing.style.objectFit = inLightbox ? "contain" : "contain";
+    outgoing.style.zIndex = "4";
+    outgoing.style.pointerEvents = "none";
+    container.appendChild(outgoing);
+  }
+  if (inLightbox) openLightbox(index);
+  else renderPhoto(index);
+
+  const newImage = $(inLightbox ? "lightboxImage" : "featuredImage");
+  const newVideo = $(inLightbox ? "lightboxVideo" : "featuredVideo");
+  const incoming = newVideo.style.display !== "none" ? newVideo : newImage;
+  incoming.animate([
+    { opacity: 0, transform: `translateX(${direction * -22}px) scale(.985)`, filter: "blur(5px)" },
+    { opacity: 1, transform: "translateX(0) scale(1)", filter: "blur(0)" }
+  ], { duration: 460, easing: "cubic-bezier(.22,.7,.2,1)", fill: "both" });
+
+  if (outgoing) {
+    outgoing.animate([
+      { opacity: 1, transform: "translateX(0) scale(1)", filter: "blur(0)" },
+      { opacity: .12, transform: `translateX(${direction * 46}px) scale(.975)`, filter: "blur(7px)" }
+    ], { duration: 460, easing: "cubic-bezier(.4,0,.7,.3)", fill: "forwards" })
+      .onfinish = () => outgoing.remove();
+  }
+}
 function openLightbox(index) {
   if (!photos.length) return;
   renderPhoto(index);
@@ -130,10 +167,10 @@ async function loadPhotos() {
 }
 $("startButton").addEventListener("click", () => $("gallery").scrollIntoView({ behavior: "smooth" }));
 $("allPhotosButton").addEventListener("click", () => $("archive").scrollIntoView({ behavior: "smooth" }));
-$("prevButton").addEventListener("click", () => renderPhoto(current - 1));
-$("nextButton").addEventListener("click", () => renderPhoto(current + 1));
-$("lightboxPrev").addEventListener("click", () => openLightbox(current - 1));
-$("lightboxNext").addEventListener("click", () => openLightbox(current + 1));
+$("prevButton").addEventListener("click", () => navigatePhoto(current - 1, -1));
+$("nextButton").addEventListener("click", () => navigatePhoto(current + 1, 1));
+$("lightboxPrev").addEventListener("click", () => navigatePhoto(current - 1, -1, true));
+$("lightboxNext").addEventListener("click", () => navigatePhoto(current + 1, 1, true));
 $("lightboxClose").addEventListener("click", closeLightbox);
 $("lightbox").addEventListener("click", (event) => { if (event.target === $("lightbox")) closeLightbox(); });
 $("featuredVideo").addEventListener("ended", () => {
@@ -187,14 +224,13 @@ document.addEventListener("keydown", (event) => {
   if (!photos.length) return;
   event.preventDefault();
   const direction = event.key === "ArrowLeft" ? -1 : 1;
-  if (lightboxOpen) openLightbox(current + direction);
-  else renderPhoto(current + direction);
+  navigatePhoto(current + direction, direction, lightboxOpen);
 });
 let touchStartX = 0;
 $("featuredViewer").addEventListener("touchstart", e => { touchStartX = e.changedTouches[0].screenX; }, { passive: true });
 $("featuredViewer").addEventListener("touchend", e => {
   const delta = e.changedTouches[0].screenX - touchStartX;
-  if (Math.abs(delta) > 45) renderPhoto(current + (delta < 0 ? 1 : -1));
+  if (Math.abs(delta) > 45) { const direction = delta < 0 ? 1 : -1; navigatePhoto(current + direction, direction); }
 }, { passive: true });
 loadPhotos();
 
