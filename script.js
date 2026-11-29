@@ -47,7 +47,6 @@ function setMedia(imageEl, videoEl, photo, loader, autoplay = true) {
       videoEl.dataset.motionSrc = videoSource;
       imageEl.style.display = "block";
       videoEl.style.opacity = "1";
-      videoEl.style.display = "block";
       videoEl.style.display = "none";
       loader.hidden = true;
     }
@@ -311,6 +310,7 @@ function bindVideoLoader(videoId, loaderId) {
     if (photo?.motion && photo.type !== "video") {
       const image = $(isFeatured ? "featuredImage" : "lightboxImage");
       video.style.opacity = "1";
+      video.style.display = "block";
       image.style.display = "none";
     }
   });
