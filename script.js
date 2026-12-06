@@ -267,10 +267,6 @@ function openAlbum(afterOpen = null) {
 }
 
 document.body.classList.add("album-locked");
-$("allPhotosButton").addEventListener("click", () => {
-  openAlbum(() => $("archive").scrollIntoView({ behavior: "smooth" }));
-});
-
 $("intro").addEventListener("pointerdown", event => {
   if (albumOpened || event.target.closest("button")) return;
   coverPointerStart = { x: event.clientX, y: event.clientY, id: event.pointerId };
