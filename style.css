@@ -208,3 +208,53 @@ h1 em, h2 em { font-family: var(--serif); font-weight: 400; }
 #lightboxLoader {
   display: none !important;
 }
+
+
+/* Swipe-to-open album cover */
+body.album-locked {
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: pan-y;
+}
+.intro {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  width: 100%;
+  height: 100svh;
+  min-height: 100svh;
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  touch-action: pan-y;
+  cursor: grab;
+}
+.intro.is-dragging { cursor: grabbing; }
+.intro.is-opening {
+  pointer-events: none;
+  animation: albumPageTurn 850ms cubic-bezier(.68,0,.24,1) forwards;
+}
+.intro.is-opened { display: none; }
+@keyframes albumPageTurn {
+  0% {
+    transform: perspective(1600px) rotateY(0deg);
+    opacity: 1;
+    filter: brightness(1);
+  }
+  35% {
+    filter: brightness(.72);
+  }
+  100% {
+    transform: perspective(1600px) rotateY(-105deg);
+    opacity: 0;
+    filter: brightness(.35);
+  }
+}
+.topbar { z-index: 31; transition: opacity .25s ease; }
+body.album-open .topbar {
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .intro.is-opening { animation-duration: 120ms; }
+}
