@@ -201,3 +201,10 @@ h1 em, h2 em { font-family: var(--serif); font-weight: 400; }
 @keyframes motionButtonSpin {
   to { transform: rotate(360deg); }
 }
+
+
+/* Never cover the photo with a full-frame video loader. */
+#featuredLoader,
+#lightboxLoader {
+  display: none !important;
+}
