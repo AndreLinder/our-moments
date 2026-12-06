@@ -225,6 +225,24 @@ function renderCollections() {
   if (photos.length) renderPhoto(0);
   else $("photoGrid").textContent = "В папке photos пока нет фотографий.";
 }
+async function loadCover() {
+  try {
+    const response = await fetch("/api/cover", { cache: "no-store" });
+    if (!response.ok) return;
+    const data = await response.json();
+    if (!data.src) return;
+    const image = new Image();
+    image.onload = () => {
+      $("intro").querySelector(".intro-image").style.backgroundImage =
+        'linear-gradient(90deg,rgba(0,0,0,.75),rgba(0,0,0,.12)), linear-gradient(0deg,rgba(0,0,0,.65),transparent 35%,rgba(0,0,0,.2)), url("' +
+        data.src.replace(/["\\\\]/g, "") + '")';
+    };
+    image.src = data.src;
+  } catch (error) {
+    console.warn("Не удалось загрузить пользовательскую обложку:", error);
+  }
+}
+
 async function loadPhotos() {
   try {
     const response = await fetch("/api/photos", { cache: "no-store" });
