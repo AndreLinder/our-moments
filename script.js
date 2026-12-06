@@ -449,3 +449,5 @@ function bindVideoLoader(videoId, loaderId) {
 }
 bindVideoLoader("featuredVideo", "featuredLoader");
 bindVideoLoader("lightboxVideo", "lightboxLoader");
+
+loadCover();
