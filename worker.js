@@ -205,6 +205,9 @@ function validateMediaPath(path) {
     return false;
   }
   const parts = path.split("/").filter(Boolean);
+  if (parts.length === 1) {
+    return /^main\.(jpg|jpeg|png|webp|avif)$/i.test(parts[0]);
+  }
   return parts.length >= 2 && FOLDERS.has(parts[0]);
 }
 
@@ -265,6 +268,9 @@ export default {
     }
     if (url.pathname === "/api/photos" && request.method === "GET") {
       return photos(request, env, ctx);
+    }
+    if (url.pathname === "/api/cover" && request.method === "GET") {
+      return cover(request, env, ctx);
     }
     if (url.pathname === "/media" && (request.method === "GET" || request.method === "HEAD")) {
       return media(request, env);
