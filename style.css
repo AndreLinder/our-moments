@@ -258,3 +258,68 @@ body.album-open .topbar {
 @media (prefers-reduced-motion: reduce) {
   .intro.is-opening { animation-duration: 120ms; }
 }
+
+
+/* Full-screen cover and animated swipe cue */
+.intro {
+  height: auto;
+  min-height: 0;
+  bottom: 0;
+}
+.intro-footer {
+  align-items: center;
+}
+.swipe-prompt {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.swipe-track {
+  position: relative;
+  display: inline-block;
+  width: 43px;
+  height: 22px;
+  overflow: hidden;
+}
+.swipe-finger {
+  position: absolute;
+  z-index: 1;
+  top: -3px;
+  right: 1px;
+  display: block;
+  font-size: 19px;
+  line-height: 22px;
+  transform: rotate(-90deg);
+  transform-origin: center;
+  animation: swipeFinger 1.65s ease-in-out infinite;
+}
+.swipe-trail {
+  position: absolute;
+  top: 10px;
+  right: 5px;
+  width: 29px;
+  height: 1px;
+  background: rgba(255,255,255,.72);
+  transform-origin: right center;
+  animation: swipeTrail 1.65s ease-in-out infinite;
+}
+@keyframes swipeFinger {
+  0%, 12% { opacity: 0; transform: translateX(0) rotate(-90deg); }
+  22% { opacity: 1; }
+  68% { opacity: 1; transform: translateX(-29px) rotate(-90deg); }
+  82%, 100% { opacity: 0; transform: translateX(-29px) rotate(-90deg); }
+}
+@keyframes swipeTrail {
+  0%, 18% { opacity: 0; transform: scaleX(.15); }
+  30% { opacity: .8; }
+  68% { opacity: .35; transform: scaleX(1); }
+  82%, 100% { opacity: 0; transform: scaleX(.15); }
+}
+@media (max-width: 700px) {
+  .intro-footer { bottom: 29px; }
+  .swipe-prompt { gap: 7px; }
+  .swipe-track { width: 34px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .swipe-finger, .swipe-trail { animation: none; }
+}
