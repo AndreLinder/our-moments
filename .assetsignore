@@ -1,0 +1,12 @@
+server.py
+requirements.txt
+render.yaml
+README.md
+generate_manifest.py
+wrangler.jsonc
+.assetsignore
+worker/
+photos/
+videos/
+live/
+.dev.vars
