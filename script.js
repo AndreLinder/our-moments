@@ -256,7 +256,7 @@ function openAlbum(afterOpen = null) {
   const finish = () => {
     cover.classList.remove("is-opening");
     cover.classList.add("is-opened");
-    $("gallery").scrollIntoView({ behavior: "instant", block: "start" });
+    $("gallery").scrollIntoView({ behavior: "auto", block: "start" });
     if (typeof afterOpen === "function") afterOpen();
   };
   cover.addEventListener("animationend", finish, { once: true });
