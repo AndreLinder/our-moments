@@ -267,7 +267,6 @@ function openAlbum(afterOpen = null) {
 }
 
 document.body.classList.add("album-locked");
-$("startButton").addEventListener("click", () => openAlbum());
 $("allPhotosButton").addEventListener("click", () => {
   openAlbum(() => $("archive").scrollIntoView({ behavior: "smooth" }));
 });
