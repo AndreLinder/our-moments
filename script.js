@@ -3,6 +3,38 @@ let photos = [];
 let current = 0;
 const preloadedImages = new Set();
 const pad = (n) => String(n).padStart(2, "0");
+const deferredMediaObserver = "IntersectionObserver" in window
+  ? new IntersectionObserver((entries, observer) => {
+      entries.forEach(entry => {
+        if (!entry.isIntersecting) return;
+        const element = entry.target;
+        const source = element.dataset.src;
+        if (source) {
+          element.src = source;
+          element.removeAttribute("data-src");
+          if (element.tagName === "VIDEO") element.load();
+        }
+        observer.unobserve(element);
+      });
+    }, { rootMargin: "250px" })
+  : null;
+
+function deferMedia(element, source, rootMarginFallback = true) {
+  if (!source) return;
+  if (!deferredMediaObserver) {
+    element.src = source;
+    return;
+  }
+  element.dataset.src = source;
+  deferredMediaObserver.observe(element);
+}
+
+function setMotionLoading(toggleId, loading) {
+  const button = $(toggleId);
+  if (!button) return;
+  button.classList.toggle("is-loading", loading);
+  button.setAttribute("aria-label", loading ? "Загрузка движения" : "Воспроизвести движение");
+}
 
 function preloadUpcoming() {
   if (!photos.length) return;
@@ -67,6 +99,7 @@ function renderPhoto(index) {
   $("totalNumber").textContent = pad(photos.length);
   $("motionToggle").hidden = !(photo.motion || photo.type === "video");
   $("motionToggle").textContent = "▶";
+  setMotionLoading("motionToggle", false);
   document.querySelectorAll(".thumbnail").forEach((el, i) => el.classList.toggle("active", i === current));
   preloadUpcoming();
 }
@@ -114,6 +147,7 @@ function openLightbox(index) {
   setMedia($("lightboxImage"), $("lightboxVideo"), photo, $("lightboxLoader"), true);
   $("lightboxMotionToggle").hidden = !(photo.motion || photo.type === "video");
   $("lightboxMotionToggle").textContent = "▶";
+  setMotionLoading("lightboxMotionToggle", false);
   $("lightboxCaption").textContent = photo.date || "";
   $("lightbox").classList.add("open");
   $("lightbox").setAttribute("aria-hidden", "false");
@@ -147,10 +181,16 @@ function renderCollections() {
     thumb.className = "thumbnail";
     thumb.type = "button";
     const thumbImage = document.createElement(photo.type === "video" ? "video" : "img");
-    if (photo.type !== "video") thumbImage.loading = "lazy";
-    thumbImage.src = photo.src;
     thumbImage.alt = "";
-    if (photo.type === "video") { thumbImage.muted = true; thumbImage.playsInline = true; thumbImage.preload = "metadata"; }
+    if (photo.type === "video") {
+      thumbImage.muted = true;
+      thumbImage.playsInline = true;
+      thumbImage.preload = "none";
+    } else {
+      thumbImage.loading = "lazy";
+      thumbImage.decoding = "async";
+    }
+    deferMedia(thumbImage, photo.src);
     thumb.appendChild(thumbImage);
     thumb.addEventListener("click", () => renderPhoto(index));
     $("thumbnailRow").appendChild(thumb);
@@ -159,10 +199,16 @@ function renderCollections() {
     item.className = "grid-item";
     item.type = "button";
     const image = document.createElement(photo.type === "video" ? "video" : "img");
-    image.src = photo.src;
     image.loading = "lazy";
     image.alt = photo.date || (photo.type === "video" ? "Видеозапись" : "Фотография");
-    if (photo.type === "video") { image.muted = true; image.playsInline = true; image.preload = "metadata"; }
+    if (photo.type === "video") {
+      image.muted = true;
+      image.playsInline = true;
+      image.preload = "none";
+    } else {
+      image.decoding = "async";
+    }
+    deferMedia(image, photo.src);
     item.appendChild(image);
     if (photo.motion || photo.type === "video") {
       const marker = document.createElement("span");
@@ -248,16 +294,19 @@ function toggleMotion(videoId, toggleId, imageId, loaderId) {
       video.preload = "auto";
       video.src = motionSrc;
       video.load();
-      $(loaderId).hidden = false;
     }
     if (video.ended) video.currentTime = 0;
+    setMotionLoading(toggleId, video.readyState < 3);
     video.play().catch(() => {
-      $(loaderId).hidden = true;
+      setMotionLoading(toggleId, false);
+      video.style.display = "none";
+      $(imageId).style.display = "block";
     });
     $(toggleId).textContent = "Ⅱ";
   } else {
     video.pause();
     $(toggleId).textContent = "▶";
+    setMotionLoading(toggleId, false);
     // Pausing a Motion Photo returns to its still frame.
     video.style.display = "none";
     video.classList.remove("visible");
@@ -302,9 +351,17 @@ function bindVideoLoader(videoId, loaderId) {
     if (photos[current]?.motion && photos[current]?.type !== "video") return;
     if (video.readyState < 3) loader.hidden = false;
   });
-  video.addEventListener("canplay", () => { loader.hidden = true; });
+  video.addEventListener("canplay", () => {
+    loader.hidden = true;
+    if (photos[current]?.motion && photos[current]?.type !== "video") {
+      setMotionLoading(videoId === "featuredVideo" ? "motionToggle" : "lightboxMotionToggle", false);
+    }
+  });
   video.addEventListener("playing", () => {
     loader.hidden = true;
+    if (photos[current]?.motion && photos[current]?.type !== "video") {
+      setMotionLoading(videoId === "featuredVideo" ? "motionToggle" : "lightboxMotionToggle", false);
+    }
     const isFeatured = videoId === "featuredVideo";
     const photo = photos[current];
     if (photo?.motion && photo.type !== "video") {
@@ -317,6 +374,7 @@ function bindVideoLoader(videoId, loaderId) {
   video.addEventListener("error", () => {
     if (photos[current]?.motion && photos[current]?.type !== "video") {
       loader.hidden = true;
+      setMotionLoading(videoId === "featuredVideo" ? "motionToggle" : "lightboxMotionToggle", false);
       video.style.display = "none";
       const image = $(videoId === "featuredVideo" ? "featuredImage" : "lightboxImage");
       image.style.display = "block";
