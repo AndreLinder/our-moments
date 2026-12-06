@@ -3,6 +3,8 @@ let photos = [];
 let current = 0;
 const preloadedImages = new Set();
 const pad = (n) => String(n).padStart(2, "0");
+let albumOpened = false;
+let coverPointerStart = null;
 const deferredMediaObserver = "IntersectionObserver" in window
   ? new IntersectionObserver((entries, observer) => {
       entries.forEach(entry => {
@@ -239,8 +241,49 @@ async function loadPhotos() {
     $("archiveCount").textContent = "";
   }
 }
-$("startButton").addEventListener("click", () => $("gallery").scrollIntoView({ behavior: "smooth" }));
-$("allPhotosButton").addEventListener("click", () => $("archive").scrollIntoView({ behavior: "smooth" }));
+function openAlbum(afterOpen = null) {
+  if (albumOpened) {
+    if (typeof afterOpen === "function") afterOpen();
+    return;
+  }
+  albumOpened = true;
+  const cover = $("intro");
+  cover.classList.remove("is-dragging");
+  cover.classList.add("is-opening");
+  cover.setAttribute("aria-hidden", "true");
+  document.body.classList.remove("album-locked");
+  document.body.classList.add("album-open");
+  const finish = () => {
+    cover.classList.remove("is-opening");
+    cover.classList.add("is-opened");
+    $("gallery").scrollIntoView({ behavior: "instant", block: "start" });
+    if (typeof afterOpen === "function") afterOpen();
+  };
+  cover.addEventListener("animationend", finish, { once: true });
+  // Reduced-motion and interrupted-animation fallback.
+  window.setTimeout(() => {
+    if (!cover.classList.contains("is-opened")) finish();
+  }, 1000);
+}
+
+document.body.classList.add("album-locked");
+$("startButton").addEventListener("click", () => openAlbum());
+$("allPhotosButton").addEventListener("click", () => {
+  openAlbum(() => $("archive").scrollIntoView({ behavior: "smooth" }));
+});
+
+$("intro").addEventListener("pointerdown", event => {
+  if (albumOpened || event.target.closest("button")) return;
+  coverPointerStart = { x: event.clientX, y: event.clientY, id: event.pointerId };
+});
+$("intro").addEventListener("pointerup", event => {
+  if (!coverPointerStart || albumOpened) return;
+  const dx = event.clientX - coverPointerStart.x;
+  const dy = event.clientY - coverPointerStart.y;
+  coverPointerStart = null;
+  if (dx < -65 && Math.abs(dx) > Math.abs(dy) * 1.25) openAlbum();
+});
+$("intro").addEventListener("pointercancel", () => { coverPointerStart = null; });
 $("prevButton").addEventListener("click", () => navigatePhoto(current - 1, -1));
 $("nextButton").addEventListener("click", () => navigatePhoto(current + 1, 1));
 $("lightboxPrev").addEventListener("click", () => navigatePhoto(current - 1, -1, true));
