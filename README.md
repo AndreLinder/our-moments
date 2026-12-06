@@ -1,54 +1,33 @@
-# Наш альбом — Cloud
+# Our Moments — Cloudflare Workers
 
-Фотоальбом использует Яндекс Диск как хранилище медиа. Файлы в GitHub больше не нужны для наполнения галереи.
+This branch contains a Cloudflare Workers version of the gallery.
+The original Render/Flask implementation remains unchanged on the `Cloud` branch.
 
-## Структура Яндекс Диска
+## Cloudflare deployment
 
-В корневой публичной папке должны находиться три каталога:
+1. In Cloudflare, create a Worker and connect this repository.
+2. Select the `Cloudflare` branch.
+3. Use the repository root as the project root. Wrangler configuration is in `wrangler.jsonc`.
+4. Add a Worker secret named `YANDEX_PUBLIC_KEY` with this value:
+   `https://disk.yandex.ru/d/9PhebuXmim0MXQ`
+5. Deploy the Worker.
 
-```text
-Наши воспоминания/
-  photos/   — фотографии JPG, JPEG, PNG, WebP, AVIF
-  videos/   — самостоятельные видео MP4, WebM, MOV
-  live/     — видеофрагменты Motion Photo
+The static gallery files are served as Worker Static Assets. The Worker handles
+`/api/health`, `/api/photos`, and `/media`, including byte-range requests
+required for video playback and seeking.
+
+## Local development
+
+Install Node.js, then run:
+
+```bash
+npx wrangler dev
 ```
 
-Для Motion Photo имя видео в `live/` должно совпадать с именем фотографии в `photos/` (без расширения). Вложенные папки внутри этих трёх каталогов поддерживаются.
+For local testing, create an untracked `.dev.vars` file:
 
-Сайт объединяет обычные фотографии и видео в одну ленту, сортируя по дате создания файла на Яндекс Диске. Для роликов Motion Photo сначала показывается видео, затем фотография.
+```dotenv
+YANDEX_PUBLIC_KEY=https://disk.yandex.ru/d/9PhebuXmim0MXQ
+```
 
-## Развёртывание на Render
-
-Эта версия требует **Render Web Service**, а не Static Site: серверный API нужен для получения свежих ссылок на скачивание у Яндекс Диска. Он не хранит OAuth-токены и не скачивает медиа на Render — поток перенаправляется на Яндекс.
-
-1. В Render создай **New → Web Service** и подключи репозиторий `AndreLinder/our-moments`.
-2. Выбери ветку `Cloud`.
-3. Runtime: Python.
-4. Build Command: `pip install -r requirements.txt`.
-5. Start Command: `gunicorn server:app`.
-6. Добавь переменную окружения:
-   - Key: `YANDEX_PUBLIC_KEY`
-   - Value: публичная ссылка на корневую папку Яндекс Диска.
-7. Разверни сервис.
-
-В репозитории есть `render.yaml` с этими настройками. Значение публичной ссылки нужно добавить как секрет/переменную в Render, не в исходный код.
-
-После запуска проверь:
-- `/api/health` — сервер отвечает и показывает, настроена ли ссылка;
-- `/api/photos` — возвращает массив фотографий и видео;
-- главную страницу — отображает галерею.
-
-## Добавление файлов
-
-Загружай новые файлы непосредственно в соответствующие папки Яндекс Диска. Галерея получает актуальный список из API при каждом открытии страницы, отдельная генерация JSON и коммиты в GitHub не нужны.
-
-## Доступ и приватность
-
-Корневая папка должна быть опубликована по ссылке без пароля и запрета скачивания. Любой, у кого есть ссылка, сможет получить доступ к медиа. Не публикуй в этих папках конфиденциальные материалы.
-
-## Технические особенности
-
-- Список файлов запрашивается через публичный REST API Яндекс Диска.
-- Ссылки на скачивание запрашиваются динамически и не сохраняются в манифесте, поскольку они временные.
-- Медиа-эндпоинт перенаправляет запрос на ссылку Яндекса, что позволяет браузеру запрашивать диапазоны видео для перемотки.
-- Для частых запросов API можно добавить кеширование после проверки фактической нагрузки.
+Never commit `.dev.vars` or expose the secret in client-side code.
