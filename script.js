@@ -296,9 +296,15 @@ function toggleMotion(videoId, toggleId, imageId, loaderId) {
       video.load();
     }
     if (video.ended) video.currentTime = 0;
+    // The .media-video CSS rule hides videos unless this class is present.
+    // Enable it before playback so the Motion Photo is visible on the main viewer too.
+    video.classList.add("visible");
+    video.style.display = "block";
     setMotionLoading(toggleId, video.readyState < 3);
     video.play().catch(() => {
       setMotionLoading(toggleId, false);
+      video.pause();
+      video.classList.remove("visible");
       video.style.display = "none";
       $(imageId).style.display = "block";
     });
