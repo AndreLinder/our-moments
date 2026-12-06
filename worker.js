@@ -109,7 +109,7 @@ async function findMainCover(publicKey) {
   const items = (data._embedded && data._embedded.items) || [];
   const cover = items.find(item =>
     item.type === "file" &&
-    (item.name || "").replace(/\\.[^.]+$/, "").toLowerCase() === "main" &&
+    (item.name || "").replace(/\.[^.]+$/, "").toLowerCase() === "main" &&
     IMAGE_EXTENSIONS.has(extension(item.name || ""))
   );
   return cover ? "/media?path=" + encodeURIComponent("/" + cover.name) : null;
@@ -120,7 +120,7 @@ async function cover(request, env, ctx) {
   if (!publicKey) return json({ error: "Не задан секрет YANDEX_PUBLIC_KEY" }, 503);
 
   const cache = caches.default;
-  const cacheKey = new Request(new URL("/__cache/api/cover", request.url), { method: "GET" });
+  const cacheKey = new Request(new URL("/__cache/api/cover-v2", request.url), { method: "GET" });
   const cached = await cache.match(cacheKey);
   if (cached) return cached;
 
