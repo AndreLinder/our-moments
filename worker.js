@@ -98,6 +98,44 @@ async function listFolder(publicKey, path) {
   return files;
 }
 
+async function findMainCover(publicKey) {
+  const data = await apiGet(API, {
+    public_key: publicKey,
+    path: "/",
+    limit: 1000,
+    offset: 0,
+    sort: "name",
+  });
+  const items = (data._embedded && data._embedded.items) || [];
+  const cover = items.find(item =>
+    item.type === "file" &&
+    (item.name || "").replace(/\\.[^.]+$/, "").toLowerCase() === "main" &&
+    IMAGE_EXTENSIONS.has(extension(item.name || ""))
+  );
+  return cover ? "/media?path=" + encodeURIComponent("/" + cover.name) : null;
+}
+
+async function cover(request, env, ctx) {
+  const publicKey = (env.YANDEX_PUBLIC_KEY || "").trim();
+  if (!publicKey) return json({ error: "Не задан секрет YANDEX_PUBLIC_KEY" }, 503);
+
+  const cache = caches.default;
+  const cacheKey = new Request(new URL("/__cache/api/cover", request.url), { method: "GET" });
+  const cached = await cache.match(cacheKey);
+  if (cached) return cached;
+
+  try {
+    const src = await findMainCover(publicKey);
+    const response = json({ src }, 200, {
+      "Cache-Control": `public, max-age=60, s-maxage=${MANIFEST_TTL}, stale-while-revalidate=60`,
+    });
+    ctx.waitUntil(cache.put(cacheKey, response.clone()));
+    return response;
+  } catch (error) {
+    return json({ error: error.message || "Не удалось проверить обложку" }, 502);
+  }
+}
+
 async function buildManifest(publicKey) {
   const allFiles = {};
   for (const folder of FOLDERS) {
