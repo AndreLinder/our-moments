@@ -180,3 +180,24 @@ h1 em, h2 em { font-family: var(--serif); font-weight: 400; }
   max-height: none;
   margin: 0;
 }
+
+
+/* Motion Photo loading stays inside the play control; never dim the still image. */
+.motion-indicator.is-loading {
+  font-size: 0 !important;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.motion-indicator.is-loading::after {
+  content: "";
+  width: 15px;
+  height: 15px;
+  border: 1.5px solid rgba(255,255,255,.28);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: motionButtonSpin .7s linear infinite;
+}
+@keyframes motionButtonSpin {
+  to { transform: rotate(360deg); }
+}
