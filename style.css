@@ -323,3 +323,76 @@ body.album-open .topbar {
 @media (prefers-reduced-motion: reduce) {
   .swipe-finger, .swipe-trail { animation: none; }
 }
+
+
+/* Minimal touch-contact swipe cue: a soft fingertip impression gliding left */
+.swipe-track {
+  width: 58px;
+  height: 28px;
+  overflow: visible;
+}
+.swipe-contact {
+  position: absolute;
+  top: 3px;
+  right: 2px;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, rgba(255,255,255,.62), rgba(235,231,222,.28) 42%, rgba(255,255,255,.09) 72%);
+  border: 1px solid rgba(255,255,255,.32);
+  box-shadow: 0 0 0 5px rgba(255,255,255,.045), 0 2px 12px rgba(0,0,0,.2);
+  animation: swipeContact 1.9s cubic-bezier(.45,0,.25,1) infinite;
+}
+.swipe-contact::before,
+.swipe-contact::after,
+.swipe-contact span {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border: 1px solid rgba(255,255,255,.32);
+  border-radius: 50%;
+  opacity: 0;
+  animation: swipeRipple 1.9s ease-out infinite;
+}
+.swipe-contact::after { animation-delay: .12s; }
+.swipe-contact span { inset: -10px; animation-delay: .24s; }
+.swipe-trail {
+  top: 13px;
+  right: 12px;
+  width: 39px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.48));
+  animation: swipeTrail 1.9s ease-in-out infinite;
+}
+@keyframes swipeContact {
+  0%, 10% { opacity: 0; transform: translateX(0) scale(.88); }
+  18% { opacity: 1; transform: translateX(0) scale(1); }
+  68% { opacity: 1; transform: translateX(-39px) scale(.96); }
+  78%, 100% { opacity: 0; transform: translateX(-39px) scale(.9); }
+}
+@keyframes swipeRipple {
+  0%, 18% { opacity: 0; transform: scale(.65); }
+  28% { opacity: .42; }
+  70%, 100% { opacity: 0; transform: scale(1.35); }
+}
+@keyframes swipeTrail {
+  0%, 18% { opacity: 0; transform: scaleX(.15); }
+  32% { opacity: .8; }
+  68% { opacity: .35; transform: scaleX(1); }
+  82%, 100% { opacity: 0; transform: scaleX(.15); }
+}
+@media (max-width: 700px) {
+  .swipe-track { width: 48px; }
+  .swipe-contact { width: 19px; height: 19px; }
+  @keyframes swipeContact {
+    0%, 10% { opacity: 0; transform: translateX(0) scale(.88); }
+    18% { opacity: 1; transform: translateX(0) scale(1); }
+    68% { opacity: 1; transform: translateX(-31px) scale(.96); }
+    78%, 100% { opacity: 0; transform: translateX(-31px) scale(.9); }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .swipe-contact, .swipe-contact::before, .swipe-contact::after,
+  .swipe-contact span, .swipe-trail { animation: none; }
+  .swipe-contact { opacity: .85; }
+}
