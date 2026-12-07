@@ -96,6 +96,13 @@ $("featuredImage").addEventListener("load", () => {
   }
 });
 
+$("featuredVideo").addEventListener("loadedmetadata", () => {
+  const video = $("featuredVideo");
+  if (video.videoWidth && video.videoHeight) {
+    $("featuredImageWrap").style.setProperty("--photo-ratio", `${video.videoWidth} / ${video.videoHeight}`);
+  }
+});
+
 function renderPhoto(index) {
   if (!photos.length) return;
   current = (index + photos.length) % photos.length;
