@@ -211,6 +211,10 @@ function setMedia(imageEl, videoEl, photo, loader, autoplay = true) {
     imageLoadTokens.set(imageEl, {});
     imageEl.onerror = null;
     imageEl.removeAttribute("src");
+    // Hide a pending-photo animation left by the previously displayed image.
+    imageEl.parentElement
+      ?.querySelector(":scope > .photo-loading-layer")
+      ?.classList.remove("is-visible");
   } else {
     setPhotoImage(imageEl, photo);
   }
