@@ -33,6 +33,20 @@ function deferMedia(element, source) {
   deferredMediaObserver.observe(element);
 }
 
+function deferImage(element, preview, original) {
+  const fallback = original && original !== preview ? original : "";
+  if (fallback) element.dataset.fallbackSrc = fallback;
+
+  element.addEventListener("error", () => {
+    const fallbackSrc = element.dataset.fallbackSrc;
+    if (!fallbackSrc || element.dataset.fallbackUsed === "true") return;
+    element.dataset.fallbackUsed = "true";
+    element.src = fallbackSrc;
+  });
+
+  deferMedia(element, preview || original);
+}
+
 function preloadImage(source, priority = "low") {
   if (!source) return Promise.resolve(null);
 
@@ -303,7 +317,8 @@ function renderCollections() {
       thumbImage.decoding = "async";
       if ("fetchPriority" in thumbImage) thumbImage.fetchPriority = "low";
     }
-    deferMedia(thumbImage, photo.type === "video" ? photo.src : (photo.thumb || photo.src));
+    if (photo.type === "video") deferMedia(thumbImage, photo.src);
+    else deferImage(thumbImage, photo.thumb, photo.src);
     thumb.appendChild(thumbImage);
     thumb.addEventListener("click", () => renderPhoto(index));
     $("thumbnailRow").appendChild(thumb);
@@ -322,7 +337,8 @@ function renderCollections() {
       image.decoding = "async";
       if ("fetchPriority" in image) image.fetchPriority = "low";
     }
-    deferMedia(image, photo.type === "video" ? photo.src : (photo.thumb || photo.src));
+    if (photo.type === "video") deferMedia(image, photo.src);
+    else deferImage(image, photo.thumb, photo.src);
     item.appendChild(image);
     if (photo.motion || photo.type === "video") {
       const marker = document.createElement("span");
