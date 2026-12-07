@@ -29,6 +29,14 @@ function isoDate(item) {
   return Number.isNaN(date.getTime()) ? "1970-01-01" : date.toISOString().slice(0, 10);
 }
 
+function mediaUrl(path, item) {
+  const version = [item.revision, item.modified, item.size]
+    .filter(value => value !== undefined && value !== null && value !== "")
+    .join("-");
+  const url = "/media?path=" + encodeURIComponent(path);
+  return version ? url + "&v=" + encodeURIComponent(version) : url;
+}
+
 async function apiGet(url, params) {
   const target = new URL(url);
   for (const [key, value] of Object.entries(params || {})) {
@@ -99,15 +107,18 @@ async function listFolder(publicKey, path) {
 }
 
 async function buildManifest(publicKey) {
-  const allFiles = {};
-  for (const folder of FOLDERS) {
-    allFiles[folder] = await listFolder(publicKey, "/" + folder);
-  }
+  const folders = [...FOLDERS];
+  const folderResults = await Promise.all(
+    folders.map(folder => listFolder(publicKey, "/" + folder))
+  );
+  const allFiles = Object.fromEntries(
+    folders.map((folder, index) => [folder, folderResults[index]])
+  );
 
   const liveByStem = new Map();
   for (const item of allFiles.live) {
     if (VIDEO_EXTENSIONS.has(extension(item._relative_path))) {
-      liveByStem.set(stem(item._relative_path), item._relative_path);
+      liveByStem.set(stem(item._relative_path), item);
     }
   }
 
@@ -117,13 +128,15 @@ async function buildManifest(publicKey) {
     if (!IMAGE_EXTENSIONS.has(extension(path))) continue;
 
     const entry = {
-      src: "/media?path=" + encodeURIComponent(path),
+      src: mediaUrl(path, item),
       thumb: item.preview || null,
       added: isoDate(item),
       type: "photo",
     };
-    const motionPath = liveByStem.get(stem(path));
-    if (motionPath) entry.motion = "/media?path=" + encodeURIComponent(motionPath);
+    const motionFile = liveByStem.get(stem(path));
+    if (motionFile) {
+      entry.motion = mediaUrl(motionFile._relative_path, motionFile);
+    }
     entries.push(entry);
   }
 
@@ -131,13 +144,17 @@ async function buildManifest(publicKey) {
     const path = item._relative_path;
     if (!VIDEO_EXTENSIONS.has(extension(path))) continue;
     entries.push({
-      src: "/media?path=" + encodeURIComponent(path),
+      src: mediaUrl(path, item),
       type: "video",
       added: isoDate(item),
     });
   }
 
-  entries.sort((a, b) => b.added.localeCompare(a.added) || b.src.localeCompare(a.src));
+  entries.sort((a, b) =>
+    (a.type === "video" ? 1 : 0) - (b.type === "video" ? 1 : 0) ||
+    b.added.localeCompare(a.added) ||
+    b.src.localeCompare(a.src)
+  );
   return entries;
 }
 
@@ -170,13 +187,29 @@ function validateMediaPath(path) {
   return parts.length >= 2 && FOLDERS.has(parts[0]);
 }
 
-async function media(request, env) {
+async function media(request, env, ctx) {
   const publicKey = (env.YANDEX_PUBLIC_KEY || "").trim();
   if (!publicKey) return json({ error: "YANDEX_PUBLIC_KEY не настроен" }, 503);
 
-  const path = new URL(request.url).searchParams.get("path") || "";
+  const requestUrl = new URL(request.url);
+  const path = requestUrl.searchParams.get("path") || "";
   if (!validateMediaPath(path)) {
     return json({ error: "Недопустимый путь к файлу" }, 400);
+  }
+
+  const isImage = IMAGE_EXTENSIONS.has(extension(path));
+  const canCacheImage = request.method === "GET" && isImage && !request.headers.has("Range");
+  let cacheKey = null;
+
+  if (canCacheImage) {
+    const cacheUrl = new URL("/__cache/media", request.url);
+    cacheUrl.searchParams.set("path", path);
+    const version = requestUrl.searchParams.get("v");
+    if (version) cacheUrl.searchParams.set("v", version);
+    cacheKey = new Request(cacheUrl.toString(), { method: "GET" });
+
+    const cached = await caches.default.match(cacheKey);
+    if (cached) return cached;
   }
 
   try {
@@ -200,7 +233,9 @@ async function media(request, env) {
     const headers = new Headers({
       "Content-Type": upstream.headers.get("Content-Type") || "application/octet-stream",
       "Content-Disposition": "inline",
-      "Cache-Control": "public, max-age=300",
+      "Cache-Control": isImage
+        ? "public, max-age=86400, immutable"
+        : "public, max-age=300",
       "Accept-Ranges": upstream.headers.get("Accept-Ranges") || "bytes",
     });
 
@@ -209,10 +244,18 @@ async function media(request, env) {
       if (value) headers.set(name, value);
     }
 
-    return new Response(request.method === "HEAD" ? null : upstream.body, {
+    const response = new Response(request.method === "HEAD" ? null : upstream.body, {
       status: upstream.status,
       headers,
     });
+
+    const contentLength = Number(headers.get("Content-Length") || 0);
+    if (canCacheImage && upstream.status === 200 &&
+        contentLength > 0 && contentLength <= 25 * 1024 * 1024) {
+      ctx.waitUntil(caches.default.put(cacheKey, response.clone()).catch(() => {}));
+    }
+
+    return response;
   } catch (error) {
     return json({ error: error.message || "Ошибка передачи файла с Яндекс Диска" }, 502);
   }
@@ -229,7 +272,7 @@ export default {
       return photos(request, env, ctx);
     }
     if (url.pathname === "/media" && (request.method === "GET" || request.method === "HEAD")) {
-      return media(request, env);
+      return media(request, env, ctx);
     }
 
     return env.ASSETS.fetch(request);
