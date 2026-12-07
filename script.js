@@ -94,13 +94,53 @@ function preloadUpcoming() {
   }
 }
 
+function getPhotoLoadingLayer(imageEl) {
+  const parent = imageEl.parentElement;
+  let layer = parent.querySelector(":scope > .photo-loading-layer");
+  if (!layer) {
+    layer = document.createElement("div");
+    layer.className = "photo-loading-layer";
+    layer.setAttribute("aria-hidden", "true");
+    layer.innerHTML = '<span class="loading-orb orb-one"></span><span class="loading-orb orb-two"></span><span class="loading-orb orb-three"></span><span class="loading-orb orb-four"></span><span class="loading-orb orb-five"></span><span class="loading-orb orb-six"></span>';
+    parent.appendChild(layer);
+  }
+  return layer;
+}
+
 function setPhotoImage(imageEl, photo) {
-  imageEl.onerror = null;
+  const token = {};
+  imageLoadTokens.set(imageEl, token);
+  const layer = getPhotoLoadingLayer(imageEl);
+
+  imageEl.onload = async () => {
+    if (imageLoadTokens.get(imageEl) !== token) return;
+    try {
+      if (typeof imageEl.decode === "function") await imageEl.decode();
+    } catch {}
+    if (imageLoadTokens.get(imageEl) !== token) return;
+    if (imageEl.naturalWidth && imageEl.naturalHeight) {
+      const wrap = imageEl.closest("#featuredImageWrap");
+      if (wrap) wrap.style.setProperty("--photo-ratio", `${imageEl.naturalWidth} / ${imageEl.naturalHeight}`);
+    }
+    imageEl.style.opacity = "1";
+    layer.classList.remove("is-visible");
+  };
+  imageEl.onerror = () => {
+    if (imageLoadTokens.get(imageEl) !== token) return;
+    imageEl.style.opacity = "0";
+    layer.classList.add("is-visible");
+  };
   imageEl.decoding = "async";
   if ("fetchPriority" in imageEl) imageEl.fetchPriority = "high";
 
-  if (photo.src) imageEl.src = photo.src;
-  else imageEl.removeAttribute("src");
+  layer.classList.add("is-visible");
+  imageEl.style.opacity = "0";
+  if (photo.src) {
+    imageEl.src = photo.src;
+    if (imageEl.complete && imageEl.naturalWidth) imageEl.onload();
+  } else {
+    imageEl.removeAttribute("src");
+  }
 }
 
 function setMedia(imageEl, videoEl, photo, loader, autoplay = true) {
@@ -179,41 +219,8 @@ function renderPhoto(index) {
   preloadUpcoming();
 }
 function navigatePhoto(index, direction, inLightbox = false) {
-  const container = $(inLightbox ? "lightboxMedia" : "featuredImageWrap");
-  const oldImage = $(inLightbox ? "lightboxImage" : "featuredImage");
-  let outgoing = null;
-  if (oldImage && oldImage.style.display !== "none" && oldImage.src) {
-    outgoing = oldImage.cloneNode(false);
-    outgoing.removeAttribute("id");
-    outgoing.className = "photo-transition-out";
-    outgoing.style.display = "block";
-    outgoing.style.position = "absolute";
-    outgoing.style.inset = "0";
-    outgoing.style.width = "100%";
-    outgoing.style.height = "100%";
-    outgoing.style.objectFit = inLightbox ? "contain" : "contain";
-    outgoing.style.zIndex = "4";
-    outgoing.style.pointerEvents = "none";
-    container.appendChild(outgoing);
-  }
   if (inLightbox) openLightbox(index);
   else renderPhoto(index);
-
-  const newImage = $(inLightbox ? "lightboxImage" : "featuredImage");
-  const newVideo = $(inLightbox ? "lightboxVideo" : "featuredVideo");
-  const incoming = newVideo.style.display !== "none" ? newVideo : newImage;
-  incoming.animate([
-    { opacity: 0, transform: `translateX(${direction * 22}px) scale(.985)`, filter: "blur(5px)" },
-    { opacity: 1, transform: "translateX(0) scale(1)", filter: "blur(0)" }
-  ], { duration: 460, easing: "cubic-bezier(.22,.7,.2,1)", fill: "both" });
-
-  if (outgoing) {
-    outgoing.animate([
-      { opacity: 1, transform: "translateX(0) scale(1)", filter: "blur(0)" },
-      { opacity: .12, transform: `translateX(${direction * -46}px) scale(.975)`, filter: "blur(7px)" }
-    ], { duration: 460, easing: "cubic-bezier(.4,0,.7,.3)", fill: "forwards" })
-      .onfinish = () => outgoing.remove();
-  }
 }
 function openLightbox(index) {
   if (!photos.length) return;
