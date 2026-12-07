@@ -416,3 +416,38 @@ body.album-open .topbar {
 #lightboxMedia > img:not(.photo-transition-out) {
   border: 6px solid #fff;
 }
+
+
+/* Soft ambient light beneath the displayed photo */
+#featuredImageWrap,
+#lightboxMedia {
+  isolation: isolate;
+}
+#featuredImageWrap::before,
+#lightboxMedia::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset: 5%;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(255, 244, 224, .20) 0%,
+    rgba(255, 244, 224, .10) 38%,
+    rgba(255, 244, 224, .035) 58%,
+    transparent 76%
+  );
+  filter: blur(24px);
+}
+#featuredImage,
+#featuredImageWrap > video,
+#lightboxMedia > img,
+#lightboxMedia > video {
+  z-index: 1;
+}
+#featuredImageWrap > .image-vignette,
+#featuredImageWrap > .image-meta,
+#featuredImageWrap > .motion-indicator,
+#lightboxMedia > .motion-indicator {
+  z-index: 2;
+}
