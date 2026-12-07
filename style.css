@@ -452,3 +452,13 @@ body.album-open .topbar {
   z-index: 2;
 }
 
+
+
+/* Translucent rounded photo display area */
+.featured-image-wrap {
+  background: rgba(255,255,255,.075);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255,255,255,.14);
+  border-radius: 18px;
+}
