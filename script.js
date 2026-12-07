@@ -1,7 +1,8 @@
 const $ = (id) => document.getElementById(id);
 let photos = [];
 let current = 0;
-const preloadedImages = new Set();
+const imagePreloads = new Map();
+const MAX_PRELOADED_IMAGES = 8;
 const imageLoadTokens = new WeakMap();
 const pad = (n) => String(n).padStart(2, "0");
 let albumOpened = false;
@@ -22,7 +23,7 @@ const deferredMediaObserver = "IntersectionObserver" in window
     }, { rootMargin: "250px" })
   : null;
 
-function deferMedia(element, source, rootMarginFallback = true) {
+function deferMedia(element, source) {
   if (!source) return;
   if (!deferredMediaObserver) {
     element.src = source;
@@ -30,6 +31,41 @@ function deferMedia(element, source, rootMarginFallback = true) {
   }
   element.dataset.src = source;
   deferredMediaObserver.observe(element);
+}
+
+function preloadImage(source, priority = "low") {
+  if (!source) return Promise.resolve(null);
+
+  const existing = imagePreloads.get(source);
+  if (existing) {
+    imagePreloads.delete(source);
+    imagePreloads.set(source, existing);
+    return existing.promise;
+  }
+
+  const image = new Image();
+  image.decoding = "async";
+  if ("fetchPriority" in image) image.fetchPriority = priority;
+
+  const promise = new Promise(resolve => {
+    image.onload = async () => {
+      try {
+        if (typeof image.decode === "function") await image.decode();
+      } catch {}
+      resolve(image);
+    };
+    image.onerror = () => resolve(null);
+  });
+
+  imagePreloads.set(source, { image, promise });
+  image.src = source;
+
+  while (imagePreloads.size > MAX_PRELOADED_IMAGES) {
+    const oldest = imagePreloads.keys().next().value;
+    imagePreloads.delete(oldest);
+  }
+
+  return promise;
 }
 
 function setMotionLoading(toggleId, loading) {
@@ -41,13 +77,17 @@ function setMotionLoading(toggleId, loading) {
 
 function preloadUpcoming() {
   if (!photos.length) return;
-  for (let offset = 1; offset <= 2; offset++) {
-    const photo = photos[(current + offset) % photos.length];
-    if (!photo || photo.type === "video" || preloadedImages.has(photo.src)) continue;
-    preloadedImages.add(photo.src);
-    const image = new Image();
-    image.decoding = "async";
-    image.src = photo.thumb || photo.src;
+
+  const next = photos[(current + 1) % photos.length];
+  if (next && next.type !== "video") {
+    if (next.thumb && next.thumb !== next.src) preloadImage(next.thumb, "low");
+    // Start the next full-size image before the user navigates to it.
+    preloadImage(next.src, "low");
+  }
+
+  const second = photos[(current + 2) % photos.length];
+  if (second && second.type !== "video" && second.thumb) {
+    preloadImage(second.thumb, "low");
   }
 }
 
@@ -58,34 +98,30 @@ function setPhotoImage(imageEl, photo) {
   const original = photo.src;
   const preview = photo.thumb;
 
-  const loadOriginal = () => {
-    if (imageLoadTokens.get(imageEl) !== token) return;
-    if (!original) return;
-    const fullImage = new Image();
-    fullImage.decoding = "async";
-    fullImage.onload = () => {
-      if (imageLoadTokens.get(imageEl) !== token) return;
-      imageEl.src = original;
-    };
-    fullImage.onerror = () => {
-      // Keep the preview visible if the original cannot be downloaded.
-    };
-    fullImage.src = original;
-  };
+  imageEl.onerror = null;
+  imageEl.decoding = "async";
+  if ("fetchPriority" in imageEl) imageEl.fetchPriority = "high";
 
-  imageEl.onerror = () => {
-    if (imageLoadTokens.get(imageEl) !== token) return;
-    if (imageEl.getAttribute("src") !== original) {
-      imageEl.onerror = null;
-      imageEl.src = original;
-    }
-  };
+  if (!original) {
+    imageEl.removeAttribute("src");
+    return;
+  }
 
   if (preview && preview !== original) {
+    // Show the small preview immediately while the original downloads in parallel.
     imageEl.src = preview;
-    imageEl.addEventListener("load", loadOriginal, { once: true });
+    imageEl.onerror = () => {
+      if (imageLoadTokens.get(imageEl) !== token) return;
+      if (imageEl.getAttribute("src") === preview) imageEl.src = original;
+    };
+
+    preloadImage(original, "high").then(fullImage => {
+      if (fullImage && imageLoadTokens.get(imageEl) === token) {
+        imageEl.src = original;
+      }
+    });
   } else {
-    imageEl.src = original || "";
+    imageEl.src = original;
   }
 }
 
@@ -98,7 +134,8 @@ function setMedia(imageEl, videoEl, photo, loader, autoplay = true) {
   loader.hidden = true;
   if (photo.type === "video") {
     imageLoadTokens.set(imageEl, {});
-    imageEl.src = "";
+    imageEl.onerror = null;
+    imageEl.removeAttribute("src");
   } else {
     setPhotoImage(imageEl, photo);
   }
@@ -249,8 +286,9 @@ function renderCollections() {
     } else {
       thumbImage.loading = "lazy";
       thumbImage.decoding = "async";
+      if ("fetchPriority" in thumbImage) thumbImage.fetchPriority = "low";
     }
-    deferMedia(thumbImage, photo.src);
+    deferMedia(thumbImage, photo.type === "video" ? photo.src : (photo.thumb || photo.src));
     thumb.appendChild(thumbImage);
     thumb.addEventListener("click", () => renderPhoto(index));
     $("thumbnailRow").appendChild(thumb);
@@ -267,8 +305,9 @@ function renderCollections() {
       image.preload = "none";
     } else {
       image.decoding = "async";
+      if ("fetchPriority" in image) image.fetchPriority = "low";
     }
-    deferMedia(image, photo.src);
+    deferMedia(image, photo.type === "video" ? photo.src : (photo.thumb || photo.src));
     item.appendChild(image);
     if (photo.motion || photo.type === "video") {
       const marker = document.createElement("span");
@@ -285,13 +324,15 @@ function renderCollections() {
 }
 async function loadPhotos() {
   try {
-    const response = await fetch("/api/photos", { cache: "no-store" });
+    const response = await fetch("/api/photos");
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Не удалось загрузить список файлов");
     photos = data;
     if (!Array.isArray(photos)) throw new Error("Неверный формат ответа сервера");
-    photos.sort((a, b) => (b.added || "").localeCompare(a.added || ""));
-    preloadedImages.clear();
+    photos.sort((a, b) =>
+      (a.type === "video" ? 1 : 0) - (b.type === "video" ? 1 : 0) ||
+      (b.added || "").localeCompare(a.added || "")
+    );
     renderCollections();
   } catch (error) {
     console.error(error);
