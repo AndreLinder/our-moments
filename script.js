@@ -67,7 +67,7 @@ function setMedia(imageEl, videoEl, photo, loader, autoplay = true) {
     videoEl.controls = isRegularVideo;
     videoEl.loop = false;
     videoEl.playsInline = true;
-    videoEl.preload = isRegularVideo ? "auto" : "none";
+    videoEl.preload = isRegularVideo ? "metadata" : "none";
     videoEl.classList.toggle("visible", isRegularVideo);
     if (isRegularVideo) {
       videoEl.src = videoSource;
