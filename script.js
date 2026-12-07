@@ -33,20 +33,6 @@ function deferMedia(element, source) {
   deferredMediaObserver.observe(element);
 }
 
-function deferImage(element, preview, original) {
-  const fallback = original && original !== preview ? original : "";
-  if (fallback) element.dataset.fallbackSrc = fallback;
-
-  element.addEventListener("error", () => {
-    const fallbackSrc = element.dataset.fallbackSrc;
-    if (!fallbackSrc || element.dataset.fallbackUsed === "true") return;
-    element.dataset.fallbackUsed = "true";
-    element.src = fallbackSrc;
-  });
-
-  deferMedia(element, preview || original);
-}
-
 function preloadImage(source, priority = "low") {
   if (!source) return Promise.resolve(null);
 
@@ -101,57 +87,20 @@ function setMotionLoading(toggleId, loading) {
 function preloadUpcoming() {
   if (!photos.length) return;
 
-  const next = photos[(current + 1) % photos.length];
-  if (next && next.type !== "video") {
-    if (next.thumb && next.thumb !== next.src) preloadImage(next.thumb, "low");
-    // Start the next full-size image before the user navigates to it.
-    preloadImage(next.src, "low");
-  }
-
-  const second = photos[(current + 2) % photos.length];
-  if (second && second.type !== "video" && second.thumb) {
-    preloadImage(second.thumb, "low");
+  for (let offset = 1; offset <= 2; offset++) {
+    const photo = photos[(current + offset) % photos.length];
+    if (!photo || photo.type === "video") continue;
+    preloadImage(photo.src, "low");
   }
 }
 
 function setPhotoImage(imageEl, photo) {
-  const token = {};
-  imageLoadTokens.set(imageEl, token);
-
-  const original = photo.src;
-  const preview = photo.thumb;
-
   imageEl.onerror = null;
   imageEl.decoding = "async";
   if ("fetchPriority" in imageEl) imageEl.fetchPriority = "high";
 
-  if (!original) {
-    imageEl.removeAttribute("src");
-    return;
-  }
-
-  const cachedOriginal = imagePreloads.get(original);
-  if (cachedOriginal?.loaded) {
-    imageEl.src = original;
-    return;
-  }
-
-  if (preview && preview !== original) {
-    // Show the small preview immediately while the original downloads in parallel.
-    imageEl.src = preview;
-    imageEl.onerror = () => {
-      if (imageLoadTokens.get(imageEl) !== token) return;
-      if (imageEl.getAttribute("src") === preview) imageEl.src = original;
-    };
-
-    preloadImage(original, "high").then(fullImage => {
-      if (fullImage && imageLoadTokens.get(imageEl) === token) {
-        imageEl.src = original;
-      }
-    });
-  } else {
-    imageEl.src = original;
-  }
+  if (photo.src) imageEl.src = photo.src;
+  else imageEl.removeAttribute("src");
 }
 
 function setMedia(imageEl, videoEl, photo, loader, autoplay = true) {
@@ -318,7 +267,7 @@ function renderCollections() {
       if ("fetchPriority" in thumbImage) thumbImage.fetchPriority = "low";
     }
     if (photo.type === "video") deferMedia(thumbImage, photo.src);
-    else deferImage(thumbImage, photo.thumb, photo.src);
+    else thumbImage.src = photo.src;
     thumb.appendChild(thumbImage);
     thumb.addEventListener("click", () => renderPhoto(index));
     $("thumbnailRow").appendChild(thumb);
@@ -338,7 +287,7 @@ function renderCollections() {
       if ("fetchPriority" in image) image.fetchPriority = "low";
     }
     if (photo.type === "video") deferMedia(image, photo.src);
-    else deferImage(image, photo.thumb, photo.src);
+    else image.src = photo.src;
     item.appendChild(image);
     if (photo.motion || photo.type === "video") {
       const marker = document.createElement("span");
