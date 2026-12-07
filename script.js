@@ -38,6 +38,9 @@ function preloadImage(source, priority = "low") {
 
   const existing = imagePreloads.get(source);
   if (existing) {
+    if (priority === "high" && "fetchPriority" in existing.image) {
+      existing.image.fetchPriority = "high";
+    }
     imagePreloads.delete(source);
     imagePreloads.set(source, existing);
     return existing.promise;
@@ -47,11 +50,13 @@ function preloadImage(source, priority = "low") {
   image.decoding = "async";
   if ("fetchPriority" in image) image.fetchPriority = priority;
 
+  let entry;
   const promise = new Promise(resolve => {
     image.onload = async () => {
       try {
         if (typeof image.decode === "function") await image.decode();
       } catch {}
+      if (entry) entry.loaded = true;
       resolve(image);
     };
     image.onerror = () => {
@@ -60,7 +65,8 @@ function preloadImage(source, priority = "low") {
     };
   });
 
-  imagePreloads.set(source, { image, promise });
+  entry = { image, promise, loaded: false };
+  imagePreloads.set(source, entry);
   image.src = source;
 
   while (imagePreloads.size > MAX_PRELOADED_IMAGES) {
@@ -107,6 +113,12 @@ function setPhotoImage(imageEl, photo) {
 
   if (!original) {
     imageEl.removeAttribute("src");
+    return;
+  }
+
+  const cachedOriginal = imagePreloads.get(original);
+  if (cachedOriginal?.loaded) {
+    imageEl.src = original;
     return;
   }
 
