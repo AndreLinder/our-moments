@@ -3,6 +3,9 @@
   "name": "our-moments-cloudflare",
   "main": "worker/index.js",
   "compatibility_date": "2026-12-06",
+  "cache": {
+    "enabled": true
+  },
   "assets": {
     "directory": "./",
     "binding": "ASSETS",
