@@ -454,22 +454,38 @@ body.album-open .topbar {
 
 
 
-/* Translucent rounded photo display area */
+/* The display panel follows the photo's aspect ratio; its edge is the white frame. */
 .featured-image-wrap {
+  --photo-ratio: 4 / 3;
+  width: min(100%, calc(min(66vw, 680px) * var(--photo-ratio)));
+  height: auto;
+  aspect-ratio: var(--photo-ratio);
+  min-height: 0;
+  max-height: min(66vw, 680px);
+  margin-inline: auto;
+  overflow: hidden;
   background: rgba(255,255,255,.075);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
-  border: 1px solid rgba(255,255,255,.14);
-  border-radius: 18px;
+  border: 6px solid #fff;
+  border-radius: 14px;
 }
-
-/* Keep the full white photo frame visible on narrow screens. */
 #featuredImageWrap > #featuredImage,
 #featuredImageWrap > video {
-  inset: 6px;
-  width: auto;
-  height: auto;
-  max-width: calc(100% - 12px);
-  max-height: calc(100% - 12px);
-  margin: auto;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  object-fit: cover;
+}
+@media (max-width: 700px) {
+  .featured-image-wrap {
+    width: min(100%, calc(115vw * var(--photo-ratio)));
+    max-height: 115vw;
+  }
 }
