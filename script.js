@@ -2,6 +2,7 @@ const $ = (id) => document.getElementById(id);
 let photos = [];
 let current = 0;
 const preloadedImages = new Set();
+const imageLoadTokens = new WeakMap();
 const pad = (n) => String(n).padStart(2, "0");
 let albumOpened = false;
 let coverPointerStart = null;
@@ -46,7 +47,45 @@ function preloadUpcoming() {
     preloadedImages.add(photo.src);
     const image = new Image();
     image.decoding = "async";
-    image.src = photo.src;
+    image.src = photo.thumb || photo.src;
+  }
+}
+
+function setPhotoImage(imageEl, photo) {
+  const token = {};
+  imageLoadTokens.set(imageEl, token);
+
+  const original = photo.src;
+  const preview = photo.thumb;
+
+  const loadOriginal = () => {
+    if (imageLoadTokens.get(imageEl) !== token) return;
+    if (!original) return;
+    const fullImage = new Image();
+    fullImage.decoding = "async";
+    fullImage.onload = () => {
+      if (imageLoadTokens.get(imageEl) !== token) return;
+      imageEl.src = original;
+    };
+    fullImage.onerror = () => {
+      // Keep the preview visible if the original cannot be downloaded.
+    };
+    fullImage.src = original;
+  };
+
+  imageEl.onerror = () => {
+    if (imageLoadTokens.get(imageEl) !== token) return;
+    if (imageEl.src !== original) {
+      imageEl.onerror = null;
+      imageEl.src = original;
+    }
+  };
+
+  if (preview && preview !== original) {
+    imageEl.src = preview;
+    imageEl.addEventListener("load", loadOriginal, { once: true });
+  } else {
+    imageEl.src = original || "";
   }
 }
 
@@ -57,7 +96,12 @@ function setMedia(imageEl, videoEl, photo, loader, autoplay = true) {
   videoEl.load();
   videoEl.classList.remove("visible");
   loader.hidden = true;
-  imageEl.src = photo.type === "video" ? "" : photo.src;
+  if (photo.type === "video") {
+    imageLoadTokens.set(imageEl, {});
+    imageEl.src = "";
+  } else {
+    setPhotoImage(imageEl, photo);
+  }
   imageEl.alt = photo.date || (photo.type === "video" ? "Видеозапись" : "Фотография");
   const isRegularVideo = photo.type === "video";
   const videoSource = isRegularVideo ? photo.src : photo.motion;
