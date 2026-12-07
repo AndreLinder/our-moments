@@ -462,3 +462,14 @@ body.album-open .topbar {
   border: 1px solid rgba(255,255,255,.14);
   border-radius: 18px;
 }
+
+/* Keep the full white photo frame visible on narrow screens. */
+#featuredImageWrap > #featuredImage,
+#featuredImageWrap > video {
+  inset: 6px;
+  width: auto;
+  height: auto;
+  max-width: calc(100% - 12px);
+  max-height: calc(100% - 12px);
+  margin: auto;
+}
