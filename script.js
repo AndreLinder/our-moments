@@ -54,7 +54,10 @@ function preloadImage(source, priority = "low") {
       } catch {}
       resolve(image);
     };
-    image.onerror = () => resolve(null);
+    image.onerror = () => {
+      imagePreloads.delete(source);
+      resolve(null);
+    };
   });
 
   imagePreloads.set(source, { image, promise });
