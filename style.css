@@ -396,3 +396,23 @@ body.album-open .topbar {
   .swipe-contact span, .swipe-trail { animation: none; }
   .swipe-contact { opacity: .85; }
 }
+
+
+/* White photo frames */
+#featuredImage {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  margin: auto;
+  border: 6px solid #fff;
+  object-fit: contain;
+}
+.grid-item > img {
+  border: 6px solid #fff;
+}
+#lightboxMedia > img:not(.photo-transition-out) {
+  border: 6px solid #fff;
+}
