@@ -75,7 +75,7 @@ function setPhotoImage(imageEl, photo) {
 
   imageEl.onerror = () => {
     if (imageLoadTokens.get(imageEl) !== token) return;
-    if (imageEl.src !== original) {
+    if (imageEl.getAttribute("src") !== original) {
       imageEl.onerror = null;
       imageEl.src = original;
     }
