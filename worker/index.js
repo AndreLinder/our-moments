@@ -2,7 +2,6 @@ const API = "https://cloud-api.yandex.net/v1/disk/public/resources";
 const FOLDERS = new Set(["photos", "videos", "live"]);
 const IMAGE_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".webp", ".avif"]);
 const VIDEO_EXTENSIONS = new Set([".mp4", ".webm", ".mov"]);
-const MANIFEST_TTL = 300;
 
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), {
@@ -162,18 +161,11 @@ async function photos(request, env, ctx) {
   const publicKey = (env.YANDEX_PUBLIC_KEY || "").trim();
   if (!publicKey) return json({ error: "Не задан секрет YANDEX_PUBLIC_KEY" }, 503);
 
-  const cache = caches.default;
-  const cacheKey = new Request(new URL("/__cache/api/photos", request.url), { method: "GET" });
-  const cached = await cache.match(cacheKey);
-  if (cached) return cached;
-
   try {
     const manifest = await buildManifest(publicKey);
-    const response = json(manifest, 200, {
-      "Cache-Control": `public, max-age=60, s-maxage=${MANIFEST_TTL}, stale-while-revalidate=60`,
+    return json(manifest, 200, {
+      "Cache-Control": "public, max-age=60, s-maxage=300, stale-while-revalidate=60",
     });
-    ctx.waitUntil(cache.put(cacheKey, response.clone()));
-    return response;
   } catch (error) {
     return json({ error: error.message || "Не удалось получить список файлов" }, 502);
   }
@@ -198,31 +190,16 @@ async function media(request, env, ctx) {
   }
 
   const isImage = IMAGE_EXTENSIONS.has(extension(path));
-  const canCacheImage = request.method === "GET" && isImage && !request.headers.has("Range");
-  let cacheKey = null;
-
-  if (canCacheImage) {
-    const cacheUrl = new URL("/__cache/media", request.url);
-    cacheUrl.searchParams.set("path", path);
-    const version = requestUrl.searchParams.get("v");
-    if (version) cacheUrl.searchParams.set("v", version);
-    cacheKey = new Request(cacheUrl.toString(), { method: "GET" });
-
-    const cached = await caches.default.match(cacheKey);
-    if (cached) return cached;
-  }
 
   try {
     const data = await apiGet(API + "/download", { public_key: publicKey, path });
     if (!data.href) throw new Error("Яндекс Диск не вернул ссылку на скачивание");
 
-    const upstreamHeaders = new Headers();
-    const range = request.headers.get("Range");
-    if (range) upstreamHeaders.set("Range", range);
-
+    // Workers Cache stores complete 200 responses and performs byte-range slicing
+    // itself. Do not forward Range upstream, otherwise Yandex returns 206 which
+    // Workers Cache cannot store.
     const upstream = await fetch(data.href, {
-      method: request.method === "HEAD" ? "HEAD" : "GET",
-      headers: upstreamHeaders,
+      method: "GET",
       signal: AbortSignal.timeout(60000),
     });
 
@@ -234,7 +211,7 @@ async function media(request, env, ctx) {
       "Content-Type": upstream.headers.get("Content-Type") || "application/octet-stream",
       "Content-Disposition": "inline",
       "Cache-Control": isImage
-        ? "public, max-age=86400, immutable"
+        ? "public, max-age=2592000, immutable"
         : "public, max-age=300",
       "Accept-Ranges": upstream.headers.get("Accept-Ranges") || "bytes",
     });
@@ -244,18 +221,10 @@ async function media(request, env, ctx) {
       if (value) headers.set(name, value);
     }
 
-    const response = new Response(request.method === "HEAD" ? null : upstream.body, {
+    return new Response(request.method === "HEAD" ? null : upstream.body, {
       status: upstream.status,
       headers,
     });
-
-    const contentLength = Number(headers.get("Content-Length") || 0);
-    if (canCacheImage && upstream.status === 200 &&
-        contentLength > 0 && contentLength <= 25 * 1024 * 1024) {
-      ctx.waitUntil(caches.default.put(cacheKey, response.clone()).catch(() => {}));
-    }
-
-    return response;
   } catch (error) {
     return json({ error: error.message || "Ошибка передачи файла с Яндекс Диска" }, 502);
   }
@@ -266,7 +235,9 @@ export default {
     const url = new URL(request.url);
 
     if (url.pathname === "/api/health") {
-      return json({ ok: true, configured: Boolean((env.YANDEX_PUBLIC_KEY || "").trim()) });
+      return json({ ok: true, configured: Boolean((env.YANDEX_PUBLIC_KEY || "").trim()) }, 200, {
+        "Cache-Control": "no-store",
+      });
     }
     if (url.pathname === "/api/photos" && request.method === "GET") {
       return photos(request, env, ctx);
