@@ -101,12 +101,69 @@ function getPhotoLoadingLayer(imageEl) {
     layer = document.createElement("div");
     layer.className = "photo-loading-layer";
     layer.setAttribute("aria-hidden", "true");
-    layer.innerHTML = '<span class="loading-orb orb-one"></span><span class="loading-orb orb-two"></span><span class="loading-orb orb-three"></span><span class="loading-orb orb-four"></span><span class="loading-orb orb-five"></span><span class="loading-orb orb-six"></span>';
+    const canvas = document.createElement("canvas");
+    canvas.className = "photo-particles";
+    layer.appendChild(canvas);
     parent.appendChild(layer);
+    setupPhotoParticles(layer, canvas);
   }
   return layer;
 }
 
+function setupPhotoParticles(layer, canvas) {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  let width = 0, height = 0, particles = [], frame = 0, active = false;
+
+  function resize() {
+    const rect = layer.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    width = rect.width;
+    height = rect.height;
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    particles = Array.from({ length: 100 }, () => ({
+      x: Math.random() * width,
+      y: Math.random() * height,
+      dx: (Math.random() - .5) * .9,
+      dy: (Math.random() - .5) * .9,
+      radius: 2 + Math.floor(Math.random() * 2),
+      alpha: Math.random()
+    }));
+  }
+
+  function animate() {
+    if (!active) return;
+    ctx.clearRect(0, 0, width, height);
+    for (const p of particles) {
+      p.x += p.dx;
+      p.y += p.dy;
+      if (p.x >= width || p.x <= 0) { p.x = Math.max(0, Math.min(width, p.x)); p.dx *= -1; }
+      if (p.y >= height || p.y <= 0) { p.y = Math.max(0, Math.min(height, p.y)); p.dy *= -1; }
+      ctx.beginPath();
+      ctx.fillStyle = `rgba(255,255,255,${p.alpha})`;
+      ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    frame = requestAnimationFrame(animate);
+  }
+
+  const observer = new MutationObserver(() => {
+    const shouldRun = layer.classList.contains("is-visible");
+    if (shouldRun && !active) {
+      resize();
+      active = true;
+      frame = requestAnimationFrame(animate);
+    } else if (!shouldRun && active) {
+      active = false;
+      cancelAnimationFrame(frame);
+      ctx.clearRect(0, 0, width, height);
+    }
+  });
+  observer.observe(layer, { attributes: true, attributeFilter: ["class"] });
+  if ("ResizeObserver" in window) new ResizeObserver(() => { if (active) resize(); }).observe(layer);
+}
 function setPhotoImage(imageEl, photo) {
   const token = {};
   imageLoadTokens.set(imageEl, token);
