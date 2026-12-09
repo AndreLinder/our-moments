@@ -101,7 +101,7 @@ function preloadUpcoming() {
   for (let offset = 1; offset <= 2; offset++) {
     const photo = photos[(current + offset) % photos.length];
     if (!photo || photo.type === "video") continue;
-    preloadImage(photo.large, "low");
+    preloadImage(photo.large || photo.thumb, "low");
   }
 }
 
@@ -203,10 +203,11 @@ function setPhotoImage(imageEl, photo) {
 
   layer.classList.add("is-visible");
   imageEl.style.opacity = "0";
-  if (photo.large) {
-    preloadImage(photo.large, "high").then(loadedImage => {
+  const imageSource = photo.large || photo.thumb;
+  if (imageSource) {
+    preloadImage(imageSource, "high").then(loadedImage => {
       if (!loadedImage || imageLoadTokens.get(imageEl) !== token) return;
-      imageEl.src = photo.large;
+      imageEl.src = imageSource;
       if (imageEl.complete && imageEl.naturalWidth) imageEl.onload();
     });
   } else {
