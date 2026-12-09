@@ -1,4 +1,5 @@
 const API = "https://cloud-api.yandex.net/v1/disk/resources";
+const ROOT_FOLDER = "/our-moments";
 const FOLDERS = new Set(["photos", "videos", "live"]);
 const IMAGE_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".webp", ".avif"]);
 const VIDEO_EXTENSIONS = new Set([".mp4", ".webm", ".mov"]);
@@ -97,7 +98,7 @@ async function listFolder(path, env) {
       if (item.type === "dir") {
         files.push(...await listFolder(itemPath, env));
       } else if (item.type === "file") {
-        files.push({ ...item, _relative_path: item.path ? item.path.replace(/^disk:/, "") : itemPath });
+        files.push({ ...item, _relative_path: item.path ? item.path.replace(/^disk:/, "").replace(new RegExp("^" + ROOT_FOLDER.replace(/[.*+?^${}()|[\\]\\]/g, "\\\\files.push({ ...item, _relative_path: item.path ? item.path.replace(/^disk:/, "") : itemPath });") + "/"), "") : itemPath.replace(new RegExp("^" + ROOT_FOLDER.replace(/[.*+?^${}()|[\\]\\]/g, "\\\\files.push({ ...item, _relative_path: item.path ? item.path.replace(/^disk:/, "") : itemPath });") + "/"), "") });
       }
     }
 
@@ -112,7 +113,7 @@ async function listFolder(path, env) {
 async function buildManifest(env) {
   const folders = [...FOLDERS];
   const folderResults = await Promise.all(
-    folders.map(folder => listFolder("/" + folder, env))
+    folders.map(folder => listFolder(ROOT_FOLDER + "/" + folder, env))
   );
   const allFiles = Object.fromEntries(
     folders.map((folder, index) => [folder, folderResults[index]])
@@ -206,7 +207,7 @@ async function thumbnail(request, env) {
     // Always obtain a fresh preview URL through the authenticated API.
     // This keeps Yandex preview URLs and their access rules server-side.
     const metadata = await apiGet(API, {
-      path: "disk:/" + path,
+      path: "disk:" + ROOT_FOLDER + "/" + path,
       preview_size: size,
       preview_crop: false,
     }, env);
@@ -244,7 +245,7 @@ async function media(request, env, ctx) {
   const isImage = IMAGE_EXTENSIONS.has(extension(path));
 
   try {
-    const data = await apiGet(API + "/download", { path: "disk:/" + path.replace(/^\//, "") }, env);
+    const data = await apiGet(API + "/download", { path: "disk:" + ROOT_FOLDER + "/" + path.replace(/^\//, "") }, env);
     if (!data.href) throw new Error("Яндекс Диск не вернул ссылку на скачивание");
 
     // Workers Cache stores complete 200 responses and performs byte-range slicing
