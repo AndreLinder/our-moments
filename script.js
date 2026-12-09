@@ -2,7 +2,10 @@ const $ = (id) => document.getElementById(id);
 let photos = [];
 let current = 0;
 const imagePreloads = new Map();
+const imageLoadQueue = [];
 const MAX_PRELOADED_IMAGES = 8;
+let imageLoadActive = false;
+let imageQueueOrder = 0;
 const imageLoadTokens = new WeakMap();
 const pad = (n) => String(n).padStart(2, "0");
 let albumOpened = false;
@@ -33,47 +36,55 @@ function deferMedia(element, source) {
   deferredMediaObserver.observe(element);
 }
 
-function preloadImage(source, priority = "low") {
-  if (!source) return Promise.resolve(null);
+function pumpImageQueue() {
+  if (imageLoadActive) return;
+  imageLoadQueue.sort((a, b) => a.priority - b.priority || a.order - b.order);
+  const entry = imageLoadQueue.shift();
+  if (!entry) return;
+  imageLoadActive = true;
+  entry.status = 'loading';
+  entry.image.onload = async () => {
+    try { if (typeof entry.image.decode === 'function') await entry.image.decode(); } catch {}
+    entry.status = 'loaded';
+    entry.resolve(entry.image);
+    imageLoadActive = false;
+    trimImagePreloads();
+    pumpImageQueue();
+  };
+  entry.image.onerror = () => {
+    imagePreloads.delete(entry.source);
+    entry.status = 'error';
+    entry.resolve(null);
+    imageLoadActive = false;
+    pumpImageQueue();
+  };
+  entry.image.src = entry.source;
+}
 
+function trimImagePreloads() {
+  while (imagePreloads.size > MAX_PRELOADED_IMAGES) {
+    const oldestLoaded = [...imagePreloads.entries()].find(([, entry]) => entry.status === 'loaded');
+    if (!oldestLoaded) break;
+    imagePreloads.delete(oldestLoaded[0]);
+  }
+}
+
+function preloadImage(source, priority = 'low') {
+  if (!source) return Promise.resolve(null);
   const existing = imagePreloads.get(source);
   if (existing) {
-    if (priority === "high" && "fetchPriority" in existing.image) {
-      existing.image.fetchPriority = "high";
-    }
-    imagePreloads.delete(source);
-    imagePreloads.set(source, existing);
+    if (priority === 'high' && existing.status === 'queued') { existing.priority = 0; pumpImageQueue(); }
     return existing.promise;
   }
-
   const image = new Image();
-  image.decoding = "async";
-  if ("fetchPriority" in image) image.fetchPriority = priority;
-
-  let entry;
-  const promise = new Promise(resolve => {
-    image.onload = async () => {
-      try {
-        if (typeof image.decode === "function") await image.decode();
-      } catch {}
-      if (entry) entry.loaded = true;
-      resolve(image);
-    };
-    image.onerror = () => {
-      imagePreloads.delete(source);
-      resolve(null);
-    };
-  });
-
-  entry = { image, promise, loaded: false };
+  image.decoding = 'async';
+  if ('fetchPriority' in image) image.fetchPriority = priority;
+  let resolvePromise;
+  const promise = new Promise(resolve => { resolvePromise = resolve; });
+  const entry = { source, image, promise, resolve: resolvePromise, status: 'queued', priority: priority === 'high' ? 0 : 1, order: imageQueueOrder++ };
   imagePreloads.set(source, entry);
-  image.src = source;
-
-  while (imagePreloads.size > MAX_PRELOADED_IMAGES) {
-    const oldest = imagePreloads.keys().next().value;
-    imagePreloads.delete(oldest);
-  }
-
+  imageLoadQueue.push(entry);
+  pumpImageQueue();
   return promise;
 }
 
@@ -193,8 +204,11 @@ function setPhotoImage(imageEl, photo) {
   layer.classList.add("is-visible");
   imageEl.style.opacity = "0";
   if (photo.src) {
-    imageEl.src = photo.src;
-    if (imageEl.complete && imageEl.naturalWidth) imageEl.onload();
+    preloadImage(photo.src, "high").then(loadedImage => {
+      if (!loadedImage || imageLoadTokens.get(imageEl) !== token) return;
+      imageEl.src = photo.src;
+      if (imageEl.complete && imageEl.naturalWidth) imageEl.onload();
+    });
   } else {
     imageEl.removeAttribute("src");
   }
