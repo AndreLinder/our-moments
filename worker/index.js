@@ -200,13 +200,13 @@ async function thumbnail(request, env) {
 
   try {
     const metadata = await apiGet(API, {
-      path: "disk:/" + path.replace(/^\\//, ""),
+      path: "disk:/" + path.replace(/^\//, ""),
       preview_size: size,
       preview_crop: "false",
     }, env);
     if (!metadata.preview) throw new Error("Яндекс Диск не вернул миниатюру");
     const previewUrl = new URL(metadata.preview);
-    if (previewUrl.protocol !== "https:" || !/(^|\\.)yandex\\.(net|ru|com)$/.test(previewUrl.hostname)) {
+    if (previewUrl.protocol !== "https:" || !/(^|\.)yandex\.(net|ru|com)$/.test(previewUrl.hostname)) {
       throw new Error("Яндекс Диск вернул недопустимый адрес миниатюры");
     }
     const upstream = await fetch(previewUrl.toString(), {
