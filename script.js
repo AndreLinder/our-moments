@@ -1,12 +1,8 @@
 const $ = (id) => document.getElementById(id);
 let photos = [];
 let current = 0;
-const imagePreloads = new Map();
-const imageLoadQueue = [];
-const MAX_PRELOADED_IMAGES = 8;
-let imageLoadActive = false;
-let imageQueueOrder = 0;
 const imageLoadTokens = new WeakMap();
+const originalRequests = new WeakMap();
 const pad = (n) => String(n).padStart(2, "0");
 let albumOpened = false;
 let coverPointerStart = null;
@@ -36,58 +32,6 @@ function deferMedia(element, source) {
   deferredMediaObserver.observe(element);
 }
 
-function pumpImageQueue() {
-  if (imageLoadActive) return;
-  imageLoadQueue.sort((a, b) => a.priority - b.priority || a.order - b.order);
-  const entry = imageLoadQueue.shift();
-  if (!entry) return;
-  imageLoadActive = true;
-  entry.status = 'loading';
-  entry.image.onload = async () => {
-    try { if (typeof entry.image.decode === 'function') await entry.image.decode(); } catch {}
-    entry.status = 'loaded';
-    entry.resolve(entry.image);
-    imageLoadActive = false;
-    trimImagePreloads();
-    pumpImageQueue();
-  };
-  entry.image.onerror = () => {
-    imagePreloads.delete(entry.source);
-    entry.status = 'error';
-    entry.resolve(null);
-    imageLoadActive = false;
-    pumpImageQueue();
-  };
-  entry.image.src = entry.source;
-}
-
-function trimImagePreloads() {
-  while (imagePreloads.size > MAX_PRELOADED_IMAGES) {
-    const oldestLoaded = [...imagePreloads.entries()].find(([, entry]) => entry.status === 'loaded');
-    if (!oldestLoaded) break;
-    imagePreloads.delete(oldestLoaded[0]);
-  }
-}
-
-function preloadImage(source, priority = 'low') {
-  if (!source) return Promise.resolve(null);
-  const existing = imagePreloads.get(source);
-  if (existing) {
-    if (priority === 'high' && existing.status === 'queued') { existing.priority = 0; pumpImageQueue(); }
-    return existing.promise;
-  }
-  const image = new Image();
-  image.decoding = 'async';
-  if ('fetchPriority' in image) image.fetchPriority = priority;
-  let resolvePromise;
-  const promise = new Promise(resolve => { resolvePromise = resolve; });
-  const entry = { source, image, promise, resolve: resolvePromise, status: 'queued', priority: priority === 'high' ? 0 : 1, order: imageQueueOrder++ };
-  imagePreloads.set(source, entry);
-  imageLoadQueue.push(entry);
-  pumpImageQueue();
-  return promise;
-}
-
 function setMotionLoading(toggleId, loading) {
   const button = $(toggleId);
   if (!button) return;
@@ -95,15 +39,6 @@ function setMotionLoading(toggleId, loading) {
   button.setAttribute("aria-label", loading ? "Загрузка движения" : "Воспроизвести движение");
 }
 
-function preloadUpcoming() {
-  if (!photos.length) return;
-
-  for (let offset = 1; offset <= 2; offset++) {
-    const photo = photos[(current + offset) % photos.length];
-    if (!photo || photo.type === "video") continue;
-    preloadImage(photo.large || photo.thumb, "low");
-  }
-}
 
 function getPhotoLoadingLayer(imageEl) {
   const parent = imageEl.parentElement;
@@ -178,41 +113,51 @@ function setupPhotoParticles(layer, canvas) {
 function setPhotoImage(imageEl, photo) {
   const token = {};
   imageLoadTokens.set(imageEl, token);
-  const layer = getPhotoLoadingLayer(imageEl);
 
-  imageEl.onload = async () => {
-    if (imageLoadTokens.get(imageEl) !== token) return;
-    try {
-      if (typeof imageEl.decode === "function") await imageEl.decode();
-    } catch {}
+  const previousRequest = originalRequests.get(imageEl);
+  if (previousRequest) {
+    previousRequest.onload = null;
+    previousRequest.onerror = null;
+    previousRequest.src = "";
+    originalRequests.delete(imageEl);
+  }
+
+  const layer = getPhotoLoadingLayer(imageEl);
+  layer.classList.remove("is-visible");
+  imageEl.style.display = "block";
+  imageEl.style.opacity = "1";
+  imageEl.onerror = null;
+  imageEl.onload = () => {
     if (imageLoadTokens.get(imageEl) !== token) return;
     if (imageEl.naturalWidth && imageEl.naturalHeight) {
       const wrap = imageEl.closest("#featuredImageWrap");
       if (wrap) wrap.style.setProperty("--photo-ratio", `${imageEl.naturalWidth} / ${imageEl.naturalHeight}`);
     }
-    imageEl.style.opacity = "1";
-    layer.classList.remove("is-visible");
   };
-  imageEl.onerror = () => {
-    if (imageLoadTokens.get(imageEl) !== token) return;
-    imageEl.style.opacity = "0";
-    layer.classList.add("is-visible");
-  };
-  imageEl.decoding = "async";
-  if ("fetchPriority" in imageEl) imageEl.fetchPriority = "high";
 
-  layer.classList.add("is-visible");
-  imageEl.style.opacity = "0";
-  const imageSource = photo.large || photo.thumb;
-  if (imageSource) {
-    preloadImage(imageSource, "high").then(loadedImage => {
-      if (!loadedImage || imageLoadTokens.get(imageEl) !== token) return;
-      imageEl.src = imageSource;
-      if (imageEl.complete && imageEl.naturalWidth) imageEl.onload();
-    });
-  } else {
-    imageEl.removeAttribute("src");
-  }
+  const thumbnail = photo.thumb;
+  if (thumbnail) imageEl.src = thumbnail;
+  else imageEl.removeAttribute("src");
+
+  const original = photo.large;
+  if (!original || original === thumbnail) return;
+
+  const request = new Image();
+  request.decoding = "async";
+  if ("fetchPriority" in request) request.fetchPriority = "high";
+  originalRequests.set(imageEl, request);
+  request.onload = async () => {
+    try {
+      if (typeof request.decode === "function") await request.decode();
+    } catch {}
+    if (imageLoadTokens.get(imageEl) !== token) return;
+    imageEl.src = original;
+    originalRequests.delete(imageEl);
+  };
+  request.onerror = () => {
+    if (originalRequests.get(imageEl) === request) originalRequests.delete(imageEl);
+  };
+  request.src = original;
 }
 
 function setMedia(imageEl, videoEl, photo, loader, autoplay = true) {
@@ -278,11 +223,11 @@ $("featuredVideo").addEventListener("loadedmetadata", () => {
   }
 });
 
-function renderPhoto(index) {
+function renderPhoto(index, loadMainMedia = true) {
   if (!photos.length) return;
   current = (index + photos.length) % photos.length;
   const photo = photos[current];
-  setMedia($("featuredImage"), $("featuredVideo"), photo, $("featuredLoader"), true);
+  if (loadMainMedia) setMedia($("featuredImage"), $("featuredVideo"), photo, $("featuredLoader"), true);
   $("photoDate").textContent = photo.date || "";
   $("photoLocation").textContent = photo.location || "";
   $("photoTitle").textContent = photo.title || "";
@@ -292,7 +237,6 @@ function renderPhoto(index) {
   $("motionToggle").textContent = "▶";
   setMotionLoading("motionToggle", false);
   document.querySelectorAll(".thumbnail").forEach((el, i) => el.classList.toggle("active", i === current));
-  preloadUpcoming();
 }
 function navigatePhoto(index, direction, inLightbox = false) {
   if (inLightbox) openLightbox(index);
@@ -300,7 +244,7 @@ function navigatePhoto(index, direction, inLightbox = false) {
 }
 function openLightbox(index) {
   if (!photos.length) return;
-  renderPhoto(index);
+  renderPhoto(index, false);
   const photo = photos[current];
   setMedia($("lightboxImage"), $("lightboxVideo"), photo, $("lightboxLoader"), true);
   $("lightboxMotionToggle").hidden = !(photo.motion || photo.type === "video");
