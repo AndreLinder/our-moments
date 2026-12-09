@@ -98,7 +98,9 @@ async function listFolder(path, env) {
       if (item.type === "dir") {
         files.push(...await listFolder(itemPath, env));
       } else if (item.type === "file") {
-        files.push({ ...item, _relative_path: item.path ? item.path.replace(/^disk:/, "").replace(new RegExp("^" + ROOT_FOLDER.replace(/[.*+?^${}()|[\\]\\]/g, "\\\\files.push({ ...item, _relative_path: item.path ? item.path.replace(/^disk:/, "") : itemPath });") + "/"), "") : itemPath.replace(new RegExp("^" + ROOT_FOLDER.replace(/[.*+?^${}()|[\\]\\]/g, "\\\\files.push({ ...item, _relative_path: item.path ? item.path.replace(/^disk:/, "") : itemPath });") + "/"), "") });
+        const diskPath = item.path ? item.path.replace(/^disk:/, "") : itemPath;
+        const relativePath = diskPath.startsWith(ROOT_FOLDER + "/") ? diskPath.slice(ROOT_FOLDER.length + 1) : diskPath.replace(/^\/+/, "");
+        files.push({ ...item, _relative_path: relativePath });
       }
     }
 
