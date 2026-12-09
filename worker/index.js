@@ -220,6 +220,9 @@ async function thumbnail(request, env) {
       throw new Error("Яндекс Диск вернул недопустимый адрес миниатюры");
     }
     const upstream = await fetch(previewUrl.toString(), {
+      headers: {
+        "Authorization": `OAuth ${(env.YANDEX_ACCESS_TOKEN || "").trim()}`,
+      },
       signal: AbortSignal.timeout(30000),
     });
     if (!upstream.ok) throw new Error(`Не удалось получить миниатюру: HTTP ${upstream.status}`);
