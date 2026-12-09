@@ -85,6 +85,8 @@ async function listFolder(path, env) {
       limit: 1000,
       offset,
       sort: "name",
+      preview_size: "L",
+      preview_crop: false,
     }, env);
 
     const embedded = data._embedded || {};
@@ -131,11 +133,17 @@ async function buildManifest(env) {
     const version = [item.revision, item.modified, item.size]
       .filter(value => value !== undefined && value !== null && value !== "")
       .join("-");
+    const preview = typeof item.preview === "string" ? item.preview : "";
+    const previewQuery = preview ? "&preview=" + encodeURIComponent(preview) : "";
     const query = "&path=" + encodeURIComponent(path) +
       (version ? "&v=" + encodeURIComponent(version) : "");
     const entry = {
-      thumb: "/thumbnail?size=M" + query,
-      large: "/thumbnail?size=L" + query,
+      thumb: preview
+        ? "/thumbnail?size=L" + previewQuery + query
+        : "/thumbnail?size=L" + query,
+      large: preview
+        ? "/thumbnail?size=L" + previewQuery + query
+        : "/thumbnail?size=L" + query,
       added: isoDate(item),
       type: "photo",
     };
@@ -199,13 +207,19 @@ async function thumbnail(request, env) {
   }
 
   try {
-    const metadata = await apiGet(API, {
-      path: "disk:/" + path.replace(/^\//, ""),
-      preview_size: size,
-      preview_crop: "false",
-    }, env);
-    if (!metadata.preview) throw new Error("Яндекс Диск не вернул миниатюру");
-    const previewUrl = new URL(metadata.preview);
+    // Prefer the preview URL already returned with the folder listing.
+    // Fall back to metadata lookup for older manifest URLs.
+    let previewValue = url.searchParams.get("preview");
+    if (!previewValue) {
+      const metadata = await apiGet(API, {
+        path: "disk:/" + path,
+        preview_size: size,
+        preview_crop: false,
+      }, env);
+      previewValue = metadata.preview;
+    }
+    if (!previewValue) throw new Error("Яндекс Диск не вернул миниатюру");
+    const previewUrl = new URL(previewValue);
     if (previewUrl.protocol !== "https:" || !/(^|\.)yandex\.(net|ru|com)$/.test(previewUrl.hostname)) {
       throw new Error("Яндекс Диск вернул недопустимый адрес миниатюры");
     }
