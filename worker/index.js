@@ -85,7 +85,7 @@ async function listFolder(path, env) {
       limit: 1000,
       offset,
       sort: "name",
-    });
+    }, env);
 
     const embedded = data._embedded || {};
     const page = embedded.items || [];
@@ -189,7 +189,7 @@ async function thumbnail(request, env) {
   if (!(env.YANDEX_ACCESS_TOKEN || "").trim()) return json({ error: "YANDEX_ACCESS_TOKEN не настроен" }, 503);
 
   const url = new URL(request.url);
-  const path = (url.searchParams.get("path") || "").replace(/^\\/+/, "");
+  const path = (url.searchParams.get("path") || "").replace(/^\/+/, "");
   const size = url.searchParams.get("size") || "M";
   if (!validateMediaPath(path) || !path.startsWith("photos/") || !IMAGE_EXTENSIONS.has(extension(path))) {
     return json({ error: "Недопустимый путь к изображению" }, 400);
