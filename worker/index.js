@@ -133,17 +133,13 @@ async function buildManifest(env) {
     const version = [item.revision, item.modified, item.size]
       .filter(value => value !== undefined && value !== null && value !== "")
       .join("-");
-    const preview = typeof item.preview === "string" ? item.preview : "";
-    const previewQuery = preview ? "&preview=" + encodeURIComponent(preview) : "";
     const query = "&path=" + encodeURIComponent(path) +
       (version ? "&v=" + encodeURIComponent(version) : "");
     const entry = {
-      thumb: preview
-        ? "/thumbnail?size=L" + previewQuery + query
-        : "/thumbnail?size=L" + query,
-      large: preview
-        ? "/thumbnail?size=L" + previewQuery + query
-        : "/thumbnail?size=L" + query,
+      // Use the authenticated metadata endpoint to obtain a fresh preview URL.
+      // Do not expose Yandex's preview URL to the browser.
+      thumb: "/thumbnail?size=M" + query,
+      large: "/thumbnail?size=L" + query,
       added: isoDate(item),
       type: "photo",
     };
@@ -178,7 +174,7 @@ async function photos(request, env, ctx) {
   try {
     const manifest = await buildManifest(env);
     return json(manifest, 200, {
-      "Cache-Control": "public, max-age=60, s-maxage=300, stale-while-revalidate=60",
+      "Cache-Control": "no-store",
     });
   } catch (error) {
     return json({ error: error.message || "Не удалось получить список файлов" }, 502);
@@ -207,17 +203,14 @@ async function thumbnail(request, env) {
   }
 
   try {
-    // Prefer the preview URL already returned with the folder listing.
-    // Fall back to metadata lookup for older manifest URLs.
-    let previewValue = url.searchParams.get("preview");
-    if (!previewValue) {
-      const metadata = await apiGet(API, {
-        path: "disk:/" + path,
-        preview_size: size,
-        preview_crop: false,
-      }, env);
-      previewValue = metadata.preview;
-    }
+    // Always obtain a fresh preview URL through the authenticated API.
+    // This keeps Yandex preview URLs and their access rules server-side.
+    const metadata = await apiGet(API, {
+      path: "disk:/" + path,
+      preview_size: size,
+      preview_crop: false,
+    }, env);
+    const previewValue = metadata.preview;
     if (!previewValue) throw new Error("Яндекс Диск не вернул миниатюру");
     const previewUrl = new URL(previewValue);
     if (previewUrl.protocol !== "https:" || !/(^|\.)yandex\.(net|ru|com)$/.test(previewUrl.hostname)) {
