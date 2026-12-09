@@ -287,7 +287,13 @@ export default {
     const url = new URL(request.url);
 
     if (url.pathname === "/api/health") {
-      return json({ ok: true, oauthConfigured: Boolean((env.YANDEX_ACCESS_TOKEN || "").trim()) }, 200, {
+      const token = (env.YANDEX_ACCESS_TOKEN || "").trim();
+      console.log("AUTH CHECK:", {
+        tokenExists: Boolean(token),
+        tokenLength: token.length,
+        oldKeyExists: Boolean(env.YANDEX_PUBLIC_KEY || env.PUBLIC_YANDEX_KEY),
+      });
+      return json({ ok: true, oauthConfigured: Boolean(token) }, 200, {
         "Cache-Control": "no-store",
       });
     }
