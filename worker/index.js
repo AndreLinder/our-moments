@@ -85,8 +85,6 @@ async function listFolder(path, env) {
       limit: 1000,
       offset,
       sort: "name",
-      preview_size: "500x500",
-      preview_crop: "false",
     });
 
     const embedded = data._embedded || {};
@@ -130,9 +128,14 @@ async function buildManifest(env) {
     const path = item._relative_path;
     if (!IMAGE_EXTENSIONS.has(extension(path))) continue;
 
+    const version = [item.revision, item.modified, item.size]
+      .filter(value => value !== undefined && value !== null && value !== "")
+      .join("-");
+    const query = "&path=" + encodeURIComponent(path) +
+      (version ? "&v=" + encodeURIComponent(version) : "");
     const entry = {
-      src: mediaUrl(path, item),
-      thumb: item.preview || null,
+      thumb: "/thumbnail?size=M" + query,
+      large: "/thumbnail?size=L" + query,
       added: isoDate(item),
       type: "photo",
     };
@@ -156,7 +159,7 @@ async function buildManifest(env) {
   entries.sort((a, b) =>
     (a.type === "video" ? 1 : 0) - (b.type === "video" ? 1 : 0) ||
     b.added.localeCompare(a.added) ||
-    b.src.localeCompare(a.src)
+    (b.large || b.src || "").localeCompare(a.large || a.src || "")
   );
   return entries;
 }
@@ -180,6 +183,46 @@ function validateMediaPath(path) {
   }
   const parts = path.split("/").filter(Boolean);
   return parts.length >= 2 && FOLDERS.has(parts[0]);
+}
+
+async function thumbnail(request, env) {
+  if (!(env.YANDEX_ACCESS_TOKEN || "").trim()) return json({ error: "YANDEX_ACCESS_TOKEN не настроен" }, 503);
+
+  const url = new URL(request.url);
+  const path = url.searchParams.get("path") || "";
+  const size = url.searchParams.get("size") || "M";
+  if (!validateMediaPath(path) || !path.startsWith("photos/") || !IMAGE_EXTENSIONS.has(extension(path))) {
+    return json({ error: "Недопустимый путь к изображению" }, 400);
+  }
+  if (size !== "M" && size !== "L") {
+    return json({ error: "Размер миниатюры должен быть M или L" }, 400);
+  }
+
+  try {
+    const metadata = await apiGet(API, {
+      path: "disk:/" + path.replace(/^\\//, ""),
+      preview_size: size,
+      preview_crop: "false",
+    }, env);
+    if (!metadata.preview) throw new Error("Яндекс Диск не вернул миниатюру");
+    const previewUrl = new URL(metadata.preview);
+    if (previewUrl.protocol !== "https:" || !/(^|\\.)yandex\\.(net|ru|com)$/.test(previewUrl.hostname)) {
+      throw new Error("Яндекс Диск вернул недопустимый адрес миниатюры");
+    }
+    const upstream = await fetch(previewUrl.toString(), {
+      signal: AbortSignal.timeout(30000),
+    });
+    if (!upstream.ok) throw new Error(`Не удалось получить миниатюру: HTTP ${upstream.status}`);
+    return new Response(request.method === "HEAD" ? null : upstream.body, {
+      status: 200,
+      headers: {
+        "Content-Type": upstream.headers.get("Content-Type") || "image/jpeg",
+        "Cache-Control": "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400",
+      },
+    });
+  } catch (error) {
+    return json({ error: error.message || "Ошибка загрузки миниатюры" }, 502);
+  }
 }
 
 async function media(request, env, ctx) {
@@ -243,6 +286,9 @@ export default {
     }
     if (url.pathname === "/api/photos" && request.method === "GET") {
       return photos(request, env, ctx);
+    }
+    if (url.pathname === "/thumbnail" && (request.method === "GET" || request.method === "HEAD")) {
+      return thumbnail(request, env);
     }
     if (url.pathname === "/media" && (request.method === "GET" || request.method === "HEAD")) {
       return media(request, env, ctx);
