@@ -101,7 +101,7 @@ function preloadUpcoming() {
   for (let offset = 1; offset <= 2; offset++) {
     const photo = photos[(current + offset) % photos.length];
     if (!photo || photo.type === "video") continue;
-    preloadImage(photo.src, "low");
+    preloadImage(photo.large, "low");
   }
 }
 
@@ -203,10 +203,10 @@ function setPhotoImage(imageEl, photo) {
 
   layer.classList.add("is-visible");
   imageEl.style.opacity = "0";
-  if (photo.src) {
-    preloadImage(photo.src, "high").then(loadedImage => {
+  if (photo.large) {
+    preloadImage(photo.large, "high").then(loadedImage => {
       if (!loadedImage || imageLoadTokens.get(imageEl) !== token) return;
-      imageEl.src = photo.src;
+      imageEl.src = photo.large;
       if (imageEl.complete && imageEl.naturalWidth) imageEl.onload();
     });
   } else {
@@ -349,7 +349,7 @@ function renderCollections() {
       if ("fetchPriority" in thumbImage) thumbImage.fetchPriority = "low";
     }
     if (photo.type === "video") deferMedia(thumbImage, photo.src);
-    else thumbImage.src = photo.src;
+    else thumbImage.src = photo.thumb;
     thumb.appendChild(thumbImage);
     thumb.addEventListener("click", () => renderPhoto(index));
     $("thumbnailRow").appendChild(thumb);
@@ -369,7 +369,7 @@ function renderCollections() {
       if ("fetchPriority" in image) image.fetchPriority = "low";
     }
     if (photo.type === "video") deferMedia(image, photo.src);
-    else image.src = photo.src;
+    else image.src = photo.thumb;
     item.appendChild(image);
     if (photo.motion || photo.type === "video") {
       const marker = document.createElement("span");
