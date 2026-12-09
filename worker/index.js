@@ -1,4 +1,4 @@
-const API = "https://cloud-api.yandex.net/v1/disk/public/resources";
+const API = "https://cloud-api.yandex.net/v1/disk/resources";
 const FOLDERS = new Set(["photos", "videos", "live"]);
 const IMAGE_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".webp", ".avif"]);
 const VIDEO_EXTENSIONS = new Set([".mp4", ".webm", ".mov"]);
@@ -36,7 +36,9 @@ function mediaUrl(path, item) {
   return version ? url + "&v=" + encodeURIComponent(version) : url;
 }
 
-async function apiGet(url, params) {
+async function apiGet(url, params, env) {
+  const token = (env.YANDEX_ACCESS_TOKEN || "").trim();
+  if (!token) throw new Error("Не задан секрет YANDEX_ACCESS_TOKEN");
   const target = new URL(url);
   for (const [key, value] of Object.entries(params || {})) {
     target.searchParams.set(key, String(value));
@@ -45,7 +47,10 @@ async function apiGet(url, params) {
   let response;
   try {
     response = await fetch(target.toString(), {
-      headers: { "User-Agent": "OurMomentsGallery/1.0" },
+      headers: {
+        "User-Agent": "OurMomentsGallery/1.0",
+        "Authorization": `OAuth ${token}`,
+      },
       signal: AbortSignal.timeout(25000),
     });
   } catch {
@@ -70,14 +75,13 @@ async function apiGet(url, params) {
   }
 }
 
-async function listFolder(publicKey, path) {
+async function listFolder(path, env) {
   const files = [];
   let offset = 0;
 
   while (true) {
     const data = await apiGet(API, {
-      public_key: publicKey,
-      path,
+      path: "disk:" + path,
       limit: 1000,
       offset,
       sort: "name",
@@ -91,9 +95,9 @@ async function listFolder(publicKey, path) {
     for (const item of page) {
       const itemPath = path.replace(/\/$/, "") + "/" + item.name;
       if (item.type === "dir") {
-        files.push(...await listFolder(publicKey, itemPath));
+        files.push(...await listFolder(itemPath, env));
       } else if (item.type === "file") {
-        files.push({ ...item, _relative_path: itemPath });
+        files.push({ ...item, _relative_path: item.path ? item.path.replace(/^disk:/, "") : itemPath });
       }
     }
 
@@ -105,10 +109,10 @@ async function listFolder(publicKey, path) {
   return files;
 }
 
-async function buildManifest(publicKey) {
+async function buildManifest(env) {
   const folders = [...FOLDERS];
   const folderResults = await Promise.all(
-    folders.map(folder => listFolder(publicKey, "/" + folder))
+    folders.map(folder => listFolder("/" + folder, env))
   );
   const allFiles = Object.fromEntries(
     folders.map((folder, index) => [folder, folderResults[index]])
@@ -158,11 +162,10 @@ async function buildManifest(publicKey) {
 }
 
 async function photos(request, env, ctx) {
-  const publicKey = (env.YANDEX_PUBLIC_KEY || "").trim();
-  if (!publicKey) return json({ error: "Не задан секрет YANDEX_PUBLIC_KEY" }, 503);
+  if (!(env.YANDEX_ACCESS_TOKEN || "").trim()) return json({ error: "Не задан секрет YANDEX_ACCESS_TOKEN" }, 503);
 
   try {
-    const manifest = await buildManifest(publicKey);
+    const manifest = await buildManifest(env);
     return json(manifest, 200, {
       "Cache-Control": "public, max-age=60, s-maxage=300, stale-while-revalidate=60",
     });
@@ -180,8 +183,7 @@ function validateMediaPath(path) {
 }
 
 async function media(request, env, ctx) {
-  const publicKey = (env.YANDEX_PUBLIC_KEY || "").trim();
-  if (!publicKey) return json({ error: "YANDEX_PUBLIC_KEY не настроен" }, 503);
+  if (!(env.YANDEX_ACCESS_TOKEN || "").trim()) return json({ error: "YANDEX_ACCESS_TOKEN не настроен" }, 503);
 
   const requestUrl = new URL(request.url);
   const path = requestUrl.searchParams.get("path") || "";
@@ -192,7 +194,7 @@ async function media(request, env, ctx) {
   const isImage = IMAGE_EXTENSIONS.has(extension(path));
 
   try {
-    const data = await apiGet(API + "/download", { public_key: publicKey, path });
+    const data = await apiGet(API + "/download", { path: "disk:/" + path.replace(/^\//, "") }, env);
     if (!data.href) throw new Error("Яндекс Диск не вернул ссылку на скачивание");
 
     // Workers Cache stores complete 200 responses and performs byte-range slicing
@@ -235,7 +237,7 @@ export default {
     const url = new URL(request.url);
 
     if (url.pathname === "/api/health") {
-      return json({ ok: true, configured: Boolean((env.YANDEX_PUBLIC_KEY || "").trim()) }, 200, {
+      return json({ ok: true, oauthConfigured: Boolean((env.YANDEX_ACCESS_TOKEN || "").trim()) }, 200, {
         "Cache-Control": "no-store",
       });
     }
