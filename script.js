@@ -498,6 +498,18 @@ $("featuredViewer").addEventListener("touchend", e => {
   const delta = e.changedTouches[0].screenX - touchStartX;
   if (Math.abs(delta) > 45) { const direction = delta < 0 ? 1 : -1; navigatePhoto(current + direction, direction); }
 }, { passive: true });
+let lightboxTouchStartX = 0;
+$("lightboxMedia").addEventListener("touchstart", e => {
+  lightboxTouchStartX = e.changedTouches[0].screenX;
+}, { passive: true });
+$("lightboxMedia").addEventListener("touchend", e => {
+  const delta = e.changedTouches[0].screenX - lightboxTouchStartX;
+  lightboxTouchStartX = 0;
+  if (Math.abs(delta) > 45 && $("lightbox").classList.contains("open")) {
+    const direction = delta < 0 ? 1 : -1;
+    navigatePhoto(current + direction, direction, true);
+  }
+}, { passive: true });
 loadPhotos();
 
 
