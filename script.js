@@ -153,6 +153,17 @@ function setPhotoImage(imageEl, photo) {
     if (imageLoadTokens.get(imageEl) !== token) return;
     imageEl.src = original;
     originalRequests.delete(imageEl);
+
+    // Once the full still image is ready, quietly preload its paired Motion Photo.
+    // Do not start playback; the existing Play button remains the only trigger.
+    if (photo.motion) {
+      const videoEl = imageEl.parentElement?.querySelector("video");
+      if (videoEl && !videoEl.getAttribute("src")) {
+        videoEl.preload = "auto";
+        videoEl.src = photo.motion;
+        videoEl.load();
+      }
+    }
   };
   request.onerror = () => {
     if (originalRequests.get(imageEl) === request) originalRequests.delete(imageEl);
