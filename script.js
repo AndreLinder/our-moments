@@ -154,14 +154,20 @@ function setPhotoImage(imageEl, photo) {
     imageEl.src = original;
     originalRequests.delete(imageEl);
 
-    // Once the full still image is ready, quietly preload its paired Motion Photo.
-    // Do not start playback; the existing Play button remains the only trigger.
+    // Download the paired Motion Photo as a complete Blob file after the still image.
+    // Playback remains manual; regular videos continue to stream.
     if (photo.motion) {
       const videoEl = imageEl.parentElement?.querySelector("video");
-      if (videoEl && !videoEl.getAttribute("src")) {
-        videoEl.preload = "auto";
-        videoEl.src = photo.motion;
-        videoEl.load();
+      if (videoEl) {
+        getMotionFileUrl(photo.motion).then(fileUrl => {
+          if (imageLoadTokens.get(imageEl) !== token) return;
+          if (videoEl.dataset.motionSrc !== photo.motion) return;
+          if (!videoEl.getAttribute("src")) {
+            videoEl.preload = "auto";
+            videoEl.src = fileUrl;
+            videoEl.load();
+          }
+        }).catch(error => console.warn("Motion Photo file download failed:", error));
       }
     }
   };
@@ -415,12 +421,12 @@ $("lightboxVideo").addEventListener("play", () => {
 $("lightboxVideo").addEventListener("pause", () => {
   if (!$("lightboxVideo").ended) $("lightboxMotionToggle").textContent = "▶";
 });
-function toggleMotion(videoId, toggleId, imageId, loaderId) {
+async function toggleMotion(videoId, toggleId, imageId, loaderId) {
   const video = $(videoId);
   const photo = photos[current];
   if (!photo) return;
 
-  // Regular videos already have a source and retain their native controls.
+  // Regular videos keep their existing streaming playback and native controls.
   if (photo.type === "video") {
     if (video.paused) video.play().catch(() => {});
     else video.pause();
@@ -430,31 +436,35 @@ function toggleMotion(videoId, toggleId, imageId, loaderId) {
   if (video.paused) {
     const motionSrc = video.dataset.motionSrc || photo.motion;
     if (!motionSrc) return;
-    if (!video.getAttribute("src")) {
-      video.dataset.motionSrc = motionSrc;
-      video.preload = "auto";
-      video.src = motionSrc;
-      video.load();
-    }
-    if (video.ended) video.currentTime = 0;
-    // The .media-video CSS rule hides videos unless this class is present.
-    // Enable it before playback so the Motion Photo is visible on the main viewer too.
-    video.classList.add("visible");
-    video.style.display = "block";
-    setMotionLoading(toggleId, video.readyState < 3);
-    video.play().catch(() => {
+    try {
+      setMotionLoading(toggleId, true);
+      const fileUrl = await getMotionFileUrl(motionSrc);
+      if (photos[current] !== photo || video.dataset.motionSrc !== motionSrc) {
+        setMotionLoading(toggleId, false);
+        return;
+      }
+      if (video.getAttribute("src") !== fileUrl) {
+        video.src = fileUrl;
+        video.load();
+      }
+      if (video.ended) video.currentTime = 0;
+      video.classList.add("visible");
+      video.style.display = "block";
+      await video.play();
+      $(toggleId).textContent = "Ⅱ";
+      setMotionLoading(toggleId, false);
+    } catch (error) {
+      console.warn("Motion Photo playback failed:", error);
       setMotionLoading(toggleId, false);
       video.pause();
       video.classList.remove("visible");
       video.style.display = "none";
       $(imageId).style.display = "block";
-    });
-    $(toggleId).textContent = "Ⅱ";
+    }
   } else {
     video.pause();
     $(toggleId).textContent = "▶";
     setMotionLoading(toggleId, false);
-    // Pausing a Motion Photo returns to its still frame.
     video.style.display = "none";
     video.classList.remove("visible");
     $(imageId).style.display = "block";
