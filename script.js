@@ -307,18 +307,13 @@ function renderCollections() {
     const thumb = document.createElement("button");
     thumb.className = "thumbnail";
     thumb.type = "button";
-    const thumbImage = document.createElement(photo.type === "video" ? "video" : "img");
+    const thumbImage = document.createElement("img");
     thumbImage.alt = "";
-    if (photo.type === "video") {
-      thumbImage.muted = true;
-      thumbImage.playsInline = true;
-      thumbImage.preload = "none";
-    } else {
-      thumbImage.loading = "lazy";
-      thumbImage.decoding = "async";
-      if ("fetchPriority" in thumbImage) thumbImage.fetchPriority = "low";
-    }
-    if (photo.type === "video") deferMedia(thumbImage, photo.src);
+    thumbImage.loading = "lazy";
+    thumbImage.decoding = "async";
+    if ("fetchPriority" in thumbImage) thumbImage.fetchPriority = "low";
+    thumbImage.onerror = () => { thumbImage.style.visibility = "hidden"; };
+    if (photo.type === "video") deferMedia(thumbImage, photo.preview);
     else thumbImage.src = photo.thumb;
     thumb.appendChild(thumbImage);
     thumb.addEventListener("click", () => renderPhoto(index));
@@ -327,19 +322,17 @@ function renderCollections() {
     const item = document.createElement("button");
     item.className = "grid-item";
     item.type = "button";
-    const image = document.createElement(photo.type === "video" ? "video" : "img");
+    const image = document.createElement("img");
     image.loading = "lazy";
     image.alt = photo.date || (photo.type === "video" ? "Видеозапись" : "Фотография");
+    image.decoding = "async";
+    if ("fetchPriority" in image) image.fetchPriority = "low";
     if (photo.type === "video") {
-      image.muted = true;
-      image.playsInline = true;
-      image.preload = "none";
+      image.onerror = () => { image.style.visibility = "hidden"; };
+      deferMedia(image, photo.preview);
     } else {
-      image.decoding = "async";
-      if ("fetchPriority" in image) image.fetchPriority = "low";
+      image.src = photo.thumb;
     }
-    if (photo.type === "video") deferMedia(image, photo.src);
-    else image.src = photo.thumb;
     item.appendChild(image);
     if (photo.motion || photo.type === "video") {
       const marker = document.createElement("span");
