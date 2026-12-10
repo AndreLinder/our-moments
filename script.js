@@ -3,6 +3,28 @@ let photos = [];
 let current = 0;
 const imageLoadTokens = new WeakMap();
 const originalRequests = new WeakMap();
+const motionFileUrls = new Map();
+const motionFileRequests = new Map();
+
+async function getMotionFileUrl(source) {
+  if (motionFileUrls.has(source)) return motionFileUrls.get(source);
+  if (!motionFileRequests.has(source)) {
+    const request = fetch(source).then(response => {
+      if (!response.ok) throw new Error("Не удалось загрузить Motion Photo: HTTP " + response.status);
+      return response.blob();
+    }).then(blob => {
+      const objectUrl = URL.createObjectURL(blob);
+      motionFileUrls.set(source, objectUrl);
+      motionFileRequests.delete(source);
+      return objectUrl;
+    }).catch(error => {
+      motionFileRequests.delete(source);
+      throw error;
+    });
+    motionFileRequests.set(source, request);
+  }
+  return motionFileRequests.get(source);
+}
 const pad = (n) => String(n).padStart(2, "0");
 let albumOpened = false;
 let coverPointerStart = null;
