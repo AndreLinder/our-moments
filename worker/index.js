@@ -143,6 +143,7 @@ async function buildManifest(env) {
       // Do not expose Yandex's preview URL to the browser.
       thumb: "/thumbnail?size=M" + query,
       large: "/thumbnail?size=L" + query,
+      original: mediaUrl(path, item),
       added: isoDate(item),
       type: "photo",
     };
