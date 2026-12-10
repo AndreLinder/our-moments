@@ -39,7 +39,7 @@
         <div class="viewer-controls">
           <div class="counter"><span id="currentNumber">01</span><span class="counter-line"></span><span id="totalNumber">04</span></div>
           <div class="viewer-title" id="photoTitle"></div>
-          <div class="arrows"><button id="prevButton" aria-label="Предыдущее фото">←</button><button id="nextButton" aria-label="Следующее фото">→</button></div>
+          <div class="arrows"><button id="prevButton" aria-label="Предыдущее фото"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="nextButton" aria-label="Следующее фото"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
         </div>
       </div>
       <div class="thumbnail-row" id="thumbnailRow" aria-label="Миниатюры фотографий"></div>
@@ -51,14 +51,14 @@
   </main>
   <div class="lightbox" id="lightbox" aria-hidden="true">
     <button class="lightbox-close" id="lightboxClose" aria-label="Закрыть">×</button>
-    <button class="lightbox-arrow lightbox-prev" id="lightboxPrev" aria-label="Предыдущее фото">←</button>
+    <button class="lightbox-arrow lightbox-prev" id="lightboxPrev" aria-label="Предыдущее фото"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <div class="lightbox-media" id="lightboxMedia">
       <img id="lightboxImage" src="" alt="">
       <video id="lightboxVideo" class="media-video" playsinline preload="auto"></video>
       <div class="media-loader" id="lightboxLoader" hidden>ЗАГРУЗКА ВИДЕО</div>
       <button class="motion-indicator lightbox-motion-toggle" id="lightboxMotionToggle" type="button" aria-label="Повторить Live Photo" hidden>▶</button>
     </div>
-    <button class="lightbox-arrow lightbox-next" id="lightboxNext" aria-label="Следующее фото">→</button>
+    <button class="lightbox-arrow lightbox-next" id="lightboxNext" aria-label="Следующее фото"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <div class="lightbox-caption" id="lightboxCaption"></div>
   </div>
   <script src="script.js?v=thumbnail-proxy-1"></script>
