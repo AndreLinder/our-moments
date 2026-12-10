@@ -532,3 +532,71 @@ body.album-open .topbar {
   padding: 0;
   line-height: 1;
 }
+
+
+/* Layered photo deck navigation */
+.featured-viewer {
+  position: relative;
+  overflow: visible;
+  isolation: isolate;
+}
+.featured-image-wrap {
+  position: relative;
+  z-index: 3;
+  transition: transform 620ms cubic-bezier(.22,.75,.25,1), opacity 620ms ease, filter 620ms ease;
+}
+.deck-card {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 50%;
+  width: var(--deck-width, 100%);
+  height: auto;
+  aspect-ratio: var(--photo-ratio, 4 / 3);
+  overflow: hidden;
+  border: 4px solid rgba(255,255,255,.82);
+  border-radius: 14px;
+  background: #171717;
+  opacity: .48;
+  filter: brightness(.42) saturate(.72);
+  transform: translateX(-50%) scale(.86);
+  transition: transform 620ms cubic-bezier(.22,.75,.25,1), opacity 620ms ease, filter 620ms ease;
+  pointer-events: none;
+}
+.deck-card img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.deck-card-prev { transform: translateX(calc(-50% - 76%)) scale(.86); }
+.deck-card-next { transform: translateX(calc(-50% + 76%)) scale(.86); }
+.deck-card.deck-enter { z-index: 2; opacity: .48; }
+.deck-card.deck-enter.deck-center {
+  transform: translateX(-50%) scale(1);
+  opacity: 1;
+  filter: brightness(1) saturate(1);
+}
+.featured-image-wrap.deck-exit-left {
+  transform: translateX(-76%) scale(.86);
+  opacity: .35;
+  filter: brightness(.42) saturate(.72);
+}
+.featured-image-wrap.deck-exit-right {
+  transform: translateX(76%) scale(.86);
+  opacity: .35;
+  filter: brightness(.42) saturate(.72);
+}
+.featured-viewer.is-transitioning { touch-action: pan-y; }
+.featured-viewer.is-transitioning .viewer-controls,
+.featured-viewer.is-transitioning .thumbnail-row { pointer-events: none; }
+@media (max-width: 700px) {
+  .deck-card { border-width: 3px; border-radius: 12px; }
+  .deck-card-prev { transform: translateX(calc(-50% - 78%)) scale(.84); }
+  .deck-card-next { transform: translateX(calc(-50% + 78%)) scale(.84); }
+  .featured-image-wrap.deck-exit-left { transform: translateX(-78%) scale(.84); }
+  .featured-image-wrap.deck-exit-right { transform: translateX(78%) scale(.84); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .deck-card, .featured-image-wrap { transition-duration: .01ms; }
+}
