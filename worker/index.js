@@ -86,7 +86,7 @@ async function listFolder(path, env) {
       limit: 1000,
       offset,
       sort: "name",
-      preview_size: "L",
+      preview_size: "XL",
       preview_crop: false,
     }, env);
 
@@ -141,8 +141,8 @@ async function buildManifest(env) {
     const entry = {
       // Use the authenticated metadata endpoint to obtain a fresh preview URL.
       // Do not expose Yandex's preview URL to the browser.
-      thumb: "/thumbnail?size=M" + query,
-      large: "/thumbnail?size=L" + query,
+      thumb: "/thumbnail?size=XL" + query,
+      large: "/thumbnail?size=XL" + query,
       original: mediaUrl(path, item),
       added: isoDate(item),
       type: "photo",
@@ -202,8 +202,8 @@ async function thumbnail(request, env) {
   if (!validateMediaPath(path) || !path.startsWith("photos/") || !IMAGE_EXTENSIONS.has(extension(path))) {
     return json({ error: "Недопустимый путь к изображению" }, 400);
   }
-  if (size !== "M" && size !== "L") {
-    return json({ error: "Размер миниатюры должен быть M или L" }, 400);
+  if (size !== "XL") {
+    return json({ error: "Размер миниатюры должен быть XL" }, 400);
   }
 
   try {
