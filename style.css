@@ -532,3 +532,23 @@ body.album-open .topbar {
   padding: 0;
   line-height: 1;
 }
+
+
+/* Keep the featured frame fixed to portrait proportions so the thumbnail strip never jumps. */
+.featured-image-wrap {
+  --photo-ratio: 3 / 4 !important;
+  width: min(100%, calc(min(66vw, 680px) * .75));
+  aspect-ratio: 3 / 4;
+}
+#featuredImageWrap > #featuredImage,
+#featuredImageWrap > video {
+  object-fit: contain;
+}
+@media (max-width: 700px) {
+  .featured-image-wrap {
+    width: min(100%, 86.25vw);
+    height: 115vw;
+    max-height: none;
+    aspect-ratio: 3 / 4;
+  }
+}
