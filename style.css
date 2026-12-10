@@ -677,3 +677,9 @@ body.album-locked {
 .thumbnail-row::-webkit-scrollbar:vertical {
   display: none;
 }
+
+
+/* On the gallery page, keep only the centered wordmark. */
+body.album-open .topbar .wordmark {
+  visibility: hidden;
+}
