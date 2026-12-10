@@ -3,28 +3,6 @@ let photos = [];
 let current = 0;
 const imageLoadTokens = new WeakMap();
 const originalRequests = new WeakMap();
-const motionFileUrls = new Map();
-const motionFileRequests = new Map();
-
-async function getMotionFileUrl(source) {
-  if (motionFileUrls.has(source)) return motionFileUrls.get(source);
-  if (!motionFileRequests.has(source)) {
-    const request = fetch(source).then(response => {
-      if (!response.ok) throw new Error("Не удалось загрузить Motion Photo: HTTP " + response.status);
-      return response.blob();
-    }).then(blob => {
-      const objectUrl = URL.createObjectURL(blob);
-      motionFileUrls.set(source, objectUrl);
-      motionFileRequests.delete(source);
-      return objectUrl;
-    }).catch(error => {
-      motionFileRequests.delete(source);
-      throw error;
-    });
-    motionFileRequests.set(source, request);
-  }
-  return motionFileRequests.get(source);
-}
 const pad = (n) => String(n).padStart(2, "0");
 let albumOpened = false;
 let coverPointerStart = null;
@@ -176,20 +154,14 @@ function setPhotoImage(imageEl, photo) {
     imageEl.src = original;
     originalRequests.delete(imageEl);
 
-    // Download the paired Motion Photo as a complete Blob file after the still image.
-    // Playback remains manual; regular videos continue to stream.
+    // Once the full still image is ready, quietly preload its paired Motion Photo.
+    // Do not start playback; the existing Play button remains the only trigger.
     if (photo.motion) {
       const videoEl = imageEl.parentElement?.querySelector("video");
-      if (videoEl) {
-        getMotionFileUrl(photo.motion).then(fileUrl => {
-          if (imageLoadTokens.get(imageEl) !== token) return;
-          if (videoEl.dataset.motionSrc !== photo.motion) return;
-          if (!videoEl.getAttribute("src")) {
-            videoEl.preload = "auto";
-            videoEl.src = fileUrl;
-            videoEl.load();
-          }
-        }).catch(error => console.warn("Motion Photo file download failed:", error));
+      if (videoEl && !videoEl.getAttribute("src")) {
+        videoEl.preload = "auto";
+        videoEl.src = photo.motion;
+        videoEl.load();
       }
     }
   };
@@ -277,74 +249,9 @@ function renderPhoto(index, loadMainMedia = true) {
   setMotionLoading("motionToggle", false);
   document.querySelectorAll(".thumbnail").forEach((el, i) => el.classList.toggle("active", i === current));
 }
-let deckAnimating = false;
-let deckCards = { prev: null, next: null };
-
-function updateDeckCards() {
-  const viewer = $("featuredViewer");
-  const wrap = $("featuredImageWrap");
-  if (!viewer || !wrap || !photos.length) return;
-  viewer.classList.add("photo-deck");
-  ["prev", "next"].forEach(side => {
-    let card = deckCards[side];
-    if (!card) {
-      card = document.createElement("div");
-      card.className = "deck-card deck-card-" + side;
-      const image = document.createElement("img");
-      image.alt = "";
-      card.appendChild(image);
-      viewer.insertBefore(card, wrap);
-      deckCards[side] = card;
-    }
-    const offset = side === "prev" ? -1 : 1;
-    const photo = photos[(current + offset + photos.length) % photos.length];
-    const image = card.querySelector("img");
-    const setCardRatio = () => {
-      if (!image.naturalWidth || !image.naturalHeight) return;
-      const ratio = image.naturalWidth / image.naturalHeight;
-      card.style.setProperty("--deck-ratio", ratio);
-      card.style.setProperty("--deck-aspect", image.naturalWidth + " / " + image.naturalHeight);
-    };
-    image.onload = setCardRatio;
-    image.src = photo.thumb || photo.src || "";
-    if (image.complete) setCardRatio();
-    card.classList.toggle("deck-video", photo.type === "video");
-    card.dataset.index = String((current + offset + photos.length) % photos.length);
-  });
-}
-
 function navigatePhoto(index, direction, inLightbox = false) {
-  if (inLightbox) {
-    openLightbox(index);
-    return;
-  }
-  if (!photos.length || deckAnimating || index === current) return;
-  const targetIndex = (index + photos.length) % photos.length;
-  const viewer = $("featuredViewer");
-  const wrap = $("featuredImageWrap");
-  const incoming = deckCards[direction > 0 ? "next" : "prev"];
-  if (!incoming) {
-    renderPhoto(targetIndex);
-    updateDeckCards();
-    return;
-  }
-
-  deckAnimating = true;
-  viewer.classList.add("is-transitioning");
-  wrap.classList.add(direction > 0 ? "deck-exit-left" : "deck-exit-right");
-  incoming.classList.add("deck-enter");
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    incoming.classList.add("deck-center");
-  }));
-
-  window.setTimeout(() => {
-    renderPhoto(targetIndex);
-    wrap.classList.remove("deck-exit-left", "deck-exit-right");
-    incoming.classList.remove("deck-enter", "deck-center");
-    viewer.classList.remove("is-transitioning");
-    updateDeckCards();
-    deckAnimating = false;
-  }, 680);
+  if (inLightbox) openLightbox(index);
+  else renderPhoto(index);
 }
 function openLightbox(index) {
   if (!photos.length) return;
@@ -430,7 +337,7 @@ function renderCollections() {
     $("photoGrid").appendChild(item);
   });
   $("archiveCount").textContent = photos.length ? photos.length + " ФОТО" : "";
-  if (photos.length) { renderPhoto(0); updateDeckCards(); }
+  if (photos.length) renderPhoto(0);
   else $("photoGrid").textContent = "В папке photos пока нет фотографий.";
 }
 async function loadPhotos() {
@@ -522,12 +429,12 @@ $("lightboxVideo").addEventListener("play", () => {
 $("lightboxVideo").addEventListener("pause", () => {
   if (!$("lightboxVideo").ended) $("lightboxMotionToggle").textContent = "▶";
 });
-async function toggleMotion(videoId, toggleId, imageId, loaderId) {
+function toggleMotion(videoId, toggleId, imageId, loaderId) {
   const video = $(videoId);
   const photo = photos[current];
   if (!photo) return;
 
-  // Regular videos keep their existing streaming playback and native controls.
+  // Regular videos already have a source and retain their native controls.
   if (photo.type === "video") {
     if (video.paused) video.play().catch(() => {});
     else video.pause();
@@ -537,35 +444,31 @@ async function toggleMotion(videoId, toggleId, imageId, loaderId) {
   if (video.paused) {
     const motionSrc = video.dataset.motionSrc || photo.motion;
     if (!motionSrc) return;
-    try {
-      setMotionLoading(toggleId, true);
-      const fileUrl = await getMotionFileUrl(motionSrc);
-      if (photos[current] !== photo || video.dataset.motionSrc !== motionSrc) {
-        setMotionLoading(toggleId, false);
-        return;
-      }
-      if (video.getAttribute("src") !== fileUrl) {
-        video.src = fileUrl;
-        video.load();
-      }
-      if (video.ended) video.currentTime = 0;
-      video.classList.add("visible");
-      video.style.display = "block";
-      await video.play();
-      $(toggleId).textContent = "Ⅱ";
-      setMotionLoading(toggleId, false);
-    } catch (error) {
-      console.warn("Motion Photo playback failed:", error);
+    if (!video.getAttribute("src")) {
+      video.dataset.motionSrc = motionSrc;
+      video.preload = "auto";
+      video.src = motionSrc;
+      video.load();
+    }
+    if (video.ended) video.currentTime = 0;
+    // The .media-video CSS rule hides videos unless this class is present.
+    // Enable it before playback so the Motion Photo is visible on the main viewer too.
+    video.classList.add("visible");
+    video.style.display = "block";
+    setMotionLoading(toggleId, video.readyState < 3);
+    video.play().catch(() => {
       setMotionLoading(toggleId, false);
       video.pause();
       video.classList.remove("visible");
       video.style.display = "none";
       $(imageId).style.display = "block";
-    }
+    });
+    $(toggleId).textContent = "Ⅱ";
   } else {
     video.pause();
     $(toggleId).textContent = "▶";
     setMotionLoading(toggleId, false);
+    // Pausing a Motion Photo returns to its still frame.
     video.style.display = "none";
     video.classList.remove("visible");
     $(imageId).style.display = "block";
