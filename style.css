@@ -572,28 +572,36 @@ body.album-open .topbar {
   object-fit: contain;
 }
 
-/* Place the Motion Photo play control between the bottom navigation arrows. */
+/* Center the Motion Photo control in the viewport-controls row. */
+.viewer-controls { position: relative; }
 .arrows .motion-indicator {
-  position: static;
-  flex: 0 0 42px;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  flex: none;
   width: 42px;
   height: 42px;
-  border-radius: 50%;
+  border-radius: 9px;
   border: 1px solid var(--line);
   background: transparent;
   color: var(--fg);
-  transition: .25s;
+  transition: border-color .25s, color .25s;
 }
-.arrows .motion-indicator:hover {
-  background: var(--fg);
-  color: var(--bg);
+.arrows .motion-indicator:hover,
+.arrows .motion-indicator:active,
+.arrows .motion-indicator:focus,
+.arrows .motion-indicator:focus-visible {
+  background: transparent;
+  color: var(--fg);
+  outline: none;
+  box-shadow: none;
 }
 .arrows .motion-indicator.is-loading {
   pointer-events: none;
 }
 @media (max-width: 700px) {
   .arrows .motion-indicator {
-    flex-basis: 34px;
     width: 34px;
     height: 34px;
   }
