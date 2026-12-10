@@ -299,7 +299,15 @@ function updateDeckCards() {
     const offset = side === "prev" ? -1 : 1;
     const photo = photos[(current + offset + photos.length) % photos.length];
     const image = card.querySelector("img");
+    const setCardRatio = () => {
+      if (!image.naturalWidth || !image.naturalHeight) return;
+      const ratio = image.naturalWidth / image.naturalHeight;
+      card.style.setProperty("--deck-ratio", ratio);
+      card.style.setProperty("--deck-aspect", image.naturalWidth + " / " + image.naturalHeight);
+    };
+    image.onload = setCardRatio;
     image.src = photo.thumb || photo.src || "";
+    if (image.complete) setCardRatio();
     card.classList.toggle("deck-video", photo.type === "video");
     card.dataset.index = String((current + offset + photos.length) % photos.length);
   });
