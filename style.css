@@ -666,3 +666,14 @@ body.album-locked {
 .motion-indicator[hidden] {
   display: none !important;
 }
+
+/* Keep the thumbnail filmstrip horizontal-only; prevent vertical touch scrolling. */
+.thumbnail-row {
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  overscroll-behavior: contain;
+  touch-action: pan-x;
+}
+.thumbnail-row::-webkit-scrollbar:vertical {
+  display: none;
+}
