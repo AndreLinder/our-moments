@@ -37,6 +37,14 @@ function mediaUrl(path, item) {
   return version ? url + "&v=" + encodeURIComponent(version) : url;
 }
 
+function thumbnailUrl(path, item) {
+  const version = [item.revision, item.modified, item.size]
+    .filter(value => value !== undefined && value !== null && value !== "")
+    .join("-");
+  const query = "?size=XL&path=" + encodeURIComponent(path);
+  return version ? query + "&v=" + encodeURIComponent(version) : query;
+}
+
 async function apiGet(url, params, env) {
   const token = (env.YANDEX_ACCESS_TOKEN || "").trim();
   if (!token) throw new Error("Не задан секрет YANDEX_ACCESS_TOKEN");
@@ -159,6 +167,7 @@ async function buildManifest(env) {
     if (!VIDEO_EXTENSIONS.has(extension(path))) continue;
     entries.push({
       src: mediaUrl(path, item),
+      preview: "/thumbnail" + thumbnailUrl(path, item),
       type: "video",
       added: isoDate(item),
     });
@@ -199,8 +208,10 @@ async function thumbnail(request, env) {
   const url = new URL(request.url);
   const path = (url.searchParams.get("path") || "").replace(/^\/+/, "");
   const size = url.searchParams.get("size") || "M";
-  if (!validateMediaPath(path) || !path.startsWith("photos/") || !IMAGE_EXTENSIONS.has(extension(path))) {
-    return json({ error: "Недопустимый путь к изображению" }, 400);
+  const isPhoto = path.startsWith("photos/") && IMAGE_EXTENSIONS.has(extension(path));
+  const isVideo = path.startsWith("videos/") && VIDEO_EXTENSIONS.has(extension(path));
+  if (!validateMediaPath(path) || (!isPhoto && !isVideo)) {
+    return json({ error: "Недопустимый путь к превью" }, 400);
   }
   if (size !== "XL") {
     return json({ error: "Размер миниатюры должен быть XL" }, 400);
