@@ -243,6 +243,7 @@ async function thumbnail(request, env) {
       headers: {
         "Content-Type": upstream.headers.get("Content-Type") || "image/jpeg",
         "Cache-Control": "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400",
+        "X-Robots-Tag": "noindex, nofollow",
       },
     });
   } catch (error) {
@@ -280,6 +281,7 @@ async function media(request, env, ctx) {
     const headers = new Headers({
       "Content-Type": upstream.headers.get("Content-Type") || "application/octet-stream",
       "Content-Disposition": "inline",
+      "X-Robots-Tag": "noindex, nofollow",
       "Cache-Control": isImage
         ? "public, max-age=2592000, immutable"
         : "public, max-age=300",
