@@ -277,9 +277,66 @@ function renderPhoto(index, loadMainMedia = true) {
   setMotionLoading("motionToggle", false);
   document.querySelectorAll(".thumbnail").forEach((el, i) => el.classList.toggle("active", i === current));
 }
+let deckAnimating = false;
+let deckCards = { prev: null, next: null };
+
+function updateDeckCards() {
+  const viewer = $("featuredViewer");
+  const wrap = $("featuredImageWrap");
+  if (!viewer || !wrap || !photos.length) return;
+  viewer.classList.add("photo-deck");
+  ["prev", "next"].forEach(side => {
+    let card = deckCards[side];
+    if (!card) {
+      card = document.createElement("div");
+      card.className = "deck-card deck-card-" + side;
+      const image = document.createElement("img");
+      image.alt = "";
+      card.appendChild(image);
+      viewer.insertBefore(card, wrap);
+      deckCards[side] = card;
+    }
+    const offset = side === "prev" ? -1 : 1;
+    const photo = photos[(current + offset + photos.length) % photos.length];
+    const image = card.querySelector("img");
+    image.src = photo.thumb || photo.src || "";
+    card.classList.toggle("deck-video", photo.type === "video");
+    card.dataset.index = String((current + offset + photos.length) % photos.length);
+  });
+}
+
 function navigatePhoto(index, direction, inLightbox = false) {
-  if (inLightbox) openLightbox(index);
-  else renderPhoto(index);
+  if (inLightbox) {
+    openLightbox(index);
+    return;
+  }
+  if (!photos.length || deckAnimating || index === current) return;
+  const targetIndex = (index + photos.length) % photos.length;
+  const viewer = $("featuredViewer");
+  const wrap = $("featuredImageWrap");
+  const incoming = deckCards[direction > 0 ? "next" : "prev"];
+  if (!incoming) {
+    renderPhoto(targetIndex);
+    updateDeckCards();
+    return;
+  }
+
+  deckAnimating = true;
+  viewer.classList.add("is-transitioning");
+  wrap.classList.add(direction > 0 ? "deck-exit-left" : "deck-exit-right");
+  incoming.classList.add("deck-enter");
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    incoming.classList.add("deck-center");
+  }));
+
+  window.setTimeout(() => {
+    renderPhoto(targetIndex);
+    wrap.classList.remove("deck-exit-left", "deck-exit-right");
+    incoming.classList.remove("deck-enter", "deck-center");
+    viewer.classList.remove("is-transitioning");
+    updateDeckCards();
+    deckAnimating = false;
+  }, 680);
 }
 function openLightbox(index) {
   if (!photos.length) return;
@@ -365,7 +422,7 @@ function renderCollections() {
     $("photoGrid").appendChild(item);
   });
   $("archiveCount").textContent = photos.length ? photos.length + " ФОТО" : "";
-  if (photos.length) renderPhoto(0);
+  if (photos.length) { renderPhoto(0); updateDeckCards(); }
   else $("photoGrid").textContent = "В папке photos пока нет фотографий.";
 }
 async function loadPhotos() {
