@@ -139,7 +139,7 @@ function setPhotoImage(imageEl, photo) {
   if (thumbnail) imageEl.src = thumbnail;
   else imageEl.removeAttribute("src");
 
-  const original = photo.large;
+  const original = photo.original;
   if (!original || original === thumbnail) return;
 
   const request = new Image();
