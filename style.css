@@ -24,7 +24,8 @@ h1 em, h2 em { font-family: var(--serif); font-weight: 400; }
 .start-button:hover { background: rgba(255,255,255,.13); border-color: white; }
 .circle-arrow { width: 34px; height: 34px; border-radius: 50%; background: #e9e4dc; color: #171614; display: grid; place-items: center; font-size: 16px; }
 .intro-footer { position: absolute; z-index: 1; bottom: 29px; left: 5vw; right: 5vw; display: flex; justify-content: space-between; color: rgba(255,255,255,.62); }
-.gallery-section, .archive-section { padding: 120px 10vw 110px; }
+.gallery-section { padding: 48px 10vw 110px; }
+.archive-section { padding: 120px 10vw 110px; }
 .section-heading { display: flex; justify-content: space-between; align-items: end; margin-bottom: 36px; }
 .section-heading h2 { font-size: clamp(42px, 6vw, 72px); line-height: .98; margin: 0; }
 .section-note { color: var(--muted); font-size: 10px; letter-spacing: .12em; }
@@ -72,7 +73,8 @@ h1 em, h2 em { font-family: var(--serif); font-weight: 400; }
   .intro { padding: 110px 7vw 80px; min-height: 90svh; } .intro-image { background-position: 58% center; }
   h1 { font-size: clamp(40px, 10.5vw, 64px); }
   .intro-footer { left: 7vw; right: 7vw; font-size: 8px; }
-  .gallery-section, .archive-section { padding: 85px 7vw 70px; }
+  .gallery-section { padding: 30px 7vw 70px; }
+  .archive-section { padding: 85px 7vw 70px; }
   .section-heading { margin-bottom: 26px; }
   .featured-image-wrap { height: 115vw; min-height: 390px; }
   .viewer-controls { grid-template-columns: 1fr auto; row-gap: 12px; }
@@ -251,10 +253,7 @@ body.album-locked {
   }
 }
 .topbar { z-index: 31; transition: opacity .25s ease; }
-body.album-open .topbar {
-  opacity: 0;
-  pointer-events: none;
-}
+/* Keep the first-page K/A wordmark visible; it naturally scrolls away with the cover. */
 @media (prefers-reduced-motion: reduce) {
   .intro.is-opening { animation-duration: 120ms; }
 }
@@ -628,7 +627,7 @@ body.album-open .topbar {
 .gallery-wordmark {
   display: block;
   width: fit-content;
-  margin: 0 auto 42px;
+  margin: 0 auto 20px;
   text-align: center;
   color: #fff;
   font-size: 19px;
