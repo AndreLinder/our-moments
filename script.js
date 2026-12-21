@@ -26,6 +26,42 @@ async function getMotionFileUrl(source) {
   return motionFileRequests.get(source);
 }
 const pad = (n) => String(n).padStart(2, "0");
+
+function formatCaptureDate(value) {
+  if (!value) return "";
+  let date;
+  const exifMatch = String(value).match(/^(\d{4}):(\d{2}):(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/);
+  if (exifMatch) {
+    date = new Date(
+      Number(exifMatch[1]), Number(exifMatch[2]) - 1, Number(exifMatch[3]),
+      Number(exifMatch[4]), Number(exifMatch[5]), Number(exifMatch[6])
+    );
+  } else {
+    date = new Date(value);
+  }
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("ru-RU", {
+    day: "numeric", month: "long", year: "numeric"
+  }).format(date);
+}
+
+function formatCaptureLocation(latitude, longitude) {
+  if (latitude === null || latitude === undefined || longitude === null || longitude === undefined) return "";
+  const lat = Number(latitude), lon = Number(longitude);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return "";
+  return Math.abs(lat).toFixed(4) + "° " + (lat >= 0 ? "N" : "S") +
+    ", " + Math.abs(lon).toFixed(4) + "° " + (lon >= 0 ? "E" : "W");
+}
+
+function updatePhotoMetadata(photo) {
+  const date = formatCaptureDate(photo.date);
+  const location = formatCaptureLocation(photo.latitude, photo.longitude);
+  $("photoDate").textContent = date;
+  $("photoLocation").textContent = location;
+  const meta = $("featuredImageWrap").querySelector(".image-meta");
+  meta.style.display = date || location ? "flex" : "none";
+  $("lightboxCaption").textContent = [date, location].filter(Boolean).join(" · ");
+}
 let albumOpened = false;
 let coverPointerStart = null;
 const deferredMediaObserver = "IntersectionObserver" in window
@@ -253,8 +289,7 @@ function renderPhoto(index, loadMainMedia = true) {
   current = (index + photos.length) % photos.length;
   const photo = photos[current];
   if (loadMainMedia) setMedia($("featuredImage"), $("featuredVideo"), photo, $("featuredLoader"), true);
-  $("photoDate").textContent = photo.date || "";
-  $("photoLocation").textContent = photo.location || "";
+  updatePhotoMetadata(photo);
   $("photoTitle").textContent = photo.title || "";
   $("currentNumber").textContent = pad(current + 1);
   $("totalNumber").textContent = pad(photos.length);
@@ -275,7 +310,7 @@ function openLightbox(index) {
   $("lightboxMotionToggle").hidden = !(photo.motion || photo.type === "video");
   $("lightboxMotionToggle").textContent = "▶";
   setMotionLoading("lightboxMotionToggle", false);
-  $("lightboxCaption").textContent = photo.date || "";
+  updatePhotoMetadata(photo);
   $("lightbox").classList.add("open");
   $("lightbox").setAttribute("aria-hidden", "false");
   document.body.style.overflow = "hidden";
