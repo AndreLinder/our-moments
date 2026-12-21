@@ -55,13 +55,39 @@ function formatCaptureLocation(latitude, longitude) {
 
 function updatePhotoMetadata(photo) {
   const date = formatCaptureDate(photo.date);
-  const location = formatCaptureLocation(photo.latitude, photo.longitude);
   $("photoDate").textContent = date;
-  $("photoLocation").textContent = location;
   const meta = $("featuredImageWrap").querySelector(".image-meta");
-  meta.style.display = date || location ? "flex" : "none";
-  $("lightboxCaption").textContent = [date, location].filter(Boolean).join(" · ");
+  meta.style.display = date ? "block" : "none";
+  positionPhotoMetadata();
+  $("lightboxCaption").textContent = date;
 }
+
+function positionPhotoMetadata() {
+  const wrap = $("featuredImageWrap");
+  const meta = wrap.querySelector(".image-meta");
+  const image = $("featuredImage");
+  const video = $("featuredVideo");
+  const media = video.style.display !== "none" && video.classList.contains("visible") ? video : image;
+  if (!media || media.style.display === "none" || !media.getBoundingClientRect().width) return;
+  const wrapRect = wrap.getBoundingClientRect();
+  const mediaRect = media.getBoundingClientRect();
+  const left = mediaRect.left - wrapRect.left;
+  const bottom = wrapRect.bottom - mediaRect.bottom;
+  meta.style.left = left + "px";
+  meta.style.right = "auto";
+  meta.style.bottom = bottom + "px";
+  meta.style.width = mediaRect.width + "px";
+}
+const metadataResizeObserver = "ResizeObserver" in window
+  ? new ResizeObserver(() => positionPhotoMetadata())
+  : null;
+if (metadataResizeObserver) {
+  metadataResizeObserver.observe($("featuredImageWrap"));
+  metadataResizeObserver.observe($("featuredImage"));
+  metadataResizeObserver.observe($("featuredVideo"));
+}
+window.addEventListener("resize", positionPhotoMetadata);
+
 let albumOpened = false;
 let coverPointerStart = null;
 const deferredMediaObserver = "IntersectionObserver" in window
@@ -190,6 +216,7 @@ function setPhotoImage(imageEl, photo) {
     if (imageEl.naturalWidth && imageEl.naturalHeight) {
       const wrap = imageEl.closest("#featuredImageWrap");
       if (wrap) wrap.style.setProperty("--photo-ratio", `${imageEl.naturalWidth} / ${imageEl.naturalHeight}`);
+      if (imageEl.id === "featuredImage") positionPhotoMetadata();
     }
   };
 
