@@ -691,6 +691,8 @@ body.album-open .topbar .wordmark {
   right: auto;
   bottom: 0;
   width: auto;
+  box-sizing: border-box;
+  padding: 0 18px 16px;
   justify-content: flex-start;
   font-size: 8px;
   line-height: 1.2;
