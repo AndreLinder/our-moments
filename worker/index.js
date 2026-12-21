@@ -155,8 +155,8 @@ async function buildManifest(env) {
       original: mediaUrl(path, item),
       added: isoDate(item),
       date: exif.date_time || "",
-      latitude: Number.isFinite(Number(exif.gps_latitude)) ? Number(exif.gps_latitude) : null,
-      longitude: Number.isFinite(Number(exif.gps_longitude)) ? Number(exif.gps_longitude) : null,
+      latitude: exif.gps_latitude !== null && exif.gps_latitude !== undefined && exif.gps_latitude !== "" && Number.isFinite(Number(exif.gps_latitude)) ? Number(exif.gps_latitude) : null,
+      longitude: exif.gps_longitude !== null && exif.gps_longitude !== undefined && exif.gps_longitude !== "" && Number.isFinite(Number(exif.gps_longitude)) ? Number(exif.gps_longitude) : null,
       type: "photo",
     };
     const motionFile = liveByStem.get(stem(path));
@@ -176,8 +176,8 @@ async function buildManifest(env) {
       type: "video",
       added: isoDate(item),
       date: exif.date_time || "",
-      latitude: Number.isFinite(Number(exif.gps_latitude)) ? Number(exif.gps_latitude) : null,
-      longitude: Number.isFinite(Number(exif.gps_longitude)) ? Number(exif.gps_longitude) : null,
+      latitude: exif.gps_latitude !== null && exif.gps_latitude !== undefined && exif.gps_latitude !== "" && Number.isFinite(Number(exif.gps_latitude)) ? Number(exif.gps_latitude) : null,
+      longitude: exif.gps_longitude !== null && exif.gps_longitude !== undefined && exif.gps_longitude !== "" && Number.isFinite(Number(exif.gps_longitude)) ? Number(exif.gps_longitude) : null,
     });
   }
 
