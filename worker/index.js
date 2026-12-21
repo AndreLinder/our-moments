@@ -146,6 +146,7 @@ async function buildManifest(env) {
       .join("-");
     const query = "&path=" + encodeURIComponent(path) +
       (version ? "&v=" + encodeURIComponent(version) : "");
+    const exif = item.exif || {};
     const entry = {
       // Use the authenticated metadata endpoint to obtain a fresh preview URL.
       // Do not expose Yandex's preview URL to the browser.
@@ -153,6 +154,9 @@ async function buildManifest(env) {
       large: "/thumbnail?size=XL" + query,
       original: mediaUrl(path, item),
       added: isoDate(item),
+      date: exif.date_time || "",
+      latitude: Number.isFinite(Number(exif.gps_latitude)) ? Number(exif.gps_latitude) : null,
+      longitude: Number.isFinite(Number(exif.gps_longitude)) ? Number(exif.gps_longitude) : null,
       type: "photo",
     };
     const motionFile = liveByStem.get(stem(path));
@@ -165,11 +169,15 @@ async function buildManifest(env) {
   for (const item of allFiles.videos) {
     const path = item._relative_path;
     if (!VIDEO_EXTENSIONS.has(extension(path))) continue;
+    const exif = item.exif || {};
     entries.push({
       src: mediaUrl(path, item),
       preview: "/thumbnail" + thumbnailUrl(path, item),
       type: "video",
       added: isoDate(item),
+      date: exif.date_time || "",
+      latitude: Number.isFinite(Number(exif.gps_latitude)) ? Number(exif.gps_latitude) : null,
+      longitude: Number.isFinite(Number(exif.gps_longitude)) ? Number(exif.gps_longitude) : null,
     });
   }
 
