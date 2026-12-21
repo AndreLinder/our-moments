@@ -683,3 +683,18 @@ body.album-locked {
 body.album-open .topbar .wordmark {
   visibility: hidden;
 }
+
+
+/* Keep the capture date attached to the visible photo bounds. */
+.image-meta {
+  left: 0;
+  right: auto;
+  bottom: 0;
+  width: auto;
+  justify-content: flex-start;
+  font-size: 8px;
+  line-height: 1.2;
+  letter-spacing: .14em;
+  white-space: nowrap;
+  text-shadow: 0 1px 5px rgba(0,0,0,.8);
+}
