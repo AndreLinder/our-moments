@@ -71,12 +71,14 @@ function positionPhotoMetadata() {
   if (!media || media.style.display === "none" || !media.getBoundingClientRect().width) return;
   const wrapRect = wrap.getBoundingClientRect();
   const mediaRect = media.getBoundingClientRect();
+  const horizontalInset = 18;
+  const bottomInset = 16;
   const left = mediaRect.left - wrapRect.left;
   const bottom = wrapRect.bottom - mediaRect.bottom;
-  meta.style.left = left + "px";
+  meta.style.left = (left + horizontalInset) + "px";
   meta.style.right = "auto";
-  meta.style.bottom = bottom + "px";
-  meta.style.width = mediaRect.width + "px";
+  meta.style.bottom = (bottom + bottomInset) + "px";
+  meta.style.width = Math.max(0, mediaRect.width - horizontalInset * 2) + "px";
 }
 const metadataResizeObserver = "ResizeObserver" in window
   ? new ResizeObserver(() => positionPhotoMetadata())
