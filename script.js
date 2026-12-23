@@ -39,7 +39,8 @@ function formatDate(photo) {
 function positionPhotoMetadata() {
   const wrap = $("featuredImageWrap");
   const meta = $("photoDate").parentElement;
-  const media = $("featuredVideo").classList.contains("visible") ? $("featuredVideo") : $("featuredImage");
+  const video = $("featuredVideo");
+  const media = video.classList.contains("visible") && !video.classList.contains("motion-playing") ? video : $("featuredImage");
   if (meta.hidden || !media.getBoundingClientRect().width) return;
   const panel = wrap.getBoundingClientRect();
   const rect = media.getBoundingClientRect();
@@ -99,6 +100,14 @@ class Viewer {
     this.motionTask = null;
     this.togglePending = false;
     this.photoReady = false;
+    const resizeFrame = () => this.alignMotionFrame();
+    if ("ResizeObserver" in window) {
+      const observer = new ResizeObserver(resizeFrame);
+      observer.observe(this.image);
+      observer.observe(this.image.parentElement);
+    } else {
+      window.addEventListener("resize", resizeFrame);
+    }
     this.button.addEventListener("click", () => this.toggle());
     this.video.addEventListener("playing", () => {
       if (!this.photo || !this.video.getAttribute("src")) return;
@@ -133,16 +142,39 @@ class Viewer {
   }
 
   showStill() {
-    this.video.classList.remove("visible");
+    this.video.classList.remove("visible", "motion-playing", "motion-framed");
     this.video.style.display = "none";
     this.image.style.display = "block";
     if (this.image.id === "featuredImage") positionPhotoMetadata();
   }
 
+  alignMotionFrame() {
+    if (!this.video.classList.contains("motion-playing")) return;
+    const image = this.image;
+    if (!image.naturalWidth || !image.clientWidth || !image.clientHeight) {
+      this.video.classList.remove("motion-framed");
+      return;
+    }
+    // Both elements share the same positioned parent. Layer the video inside
+    // the still's existing border, never on the outer viewer panel.
+    this.video.style.setProperty("--motion-left", image.offsetLeft + image.clientLeft + "px");
+    this.video.style.setProperty("--motion-top", image.offsetTop + image.clientTop + "px");
+    this.video.style.setProperty("--motion-width", image.clientWidth + "px");
+    this.video.style.setProperty("--motion-height", image.clientHeight + "px");
+    this.video.classList.add("motion-framed");
+  }
+
   showVideo() {
     this.video.classList.add("visible");
     this.video.style.display = "block";
-    this.image.style.display = "none";
+    if (isVideo(this.photo)) {
+      this.video.classList.remove("motion-playing", "motion-framed");
+      this.image.style.display = "none";
+    } else {
+      this.image.style.display = "block";
+      this.video.classList.add("motion-playing");
+      this.alignMotionFrame();
+    }
     if (this.image.id === "featuredImage") positionPhotoMetadata();
   }
 
@@ -169,7 +201,7 @@ class Viewer {
     this.objectUrl = null;
     this.setLoading(false);
     this.button.textContent = "▶";
-    this.video.classList.remove("visible");
+    this.video.classList.remove("visible", "motion-playing", "motion-framed");
     this.video.style.display = "none";
   }
 
@@ -203,6 +235,7 @@ class Viewer {
     const paint = () => {
       if (!this.valid(generation)) return;
       this.onPaint();
+      this.alignMotionFrame();
       if (!painted) {
         painted = true;
         afterPaint();

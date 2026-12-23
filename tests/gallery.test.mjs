@@ -17,7 +17,7 @@ function harness() {
   const network = [], blobs = [], revoked = [];
   class Element {
     constructor(tag = "div", id = "") {
-      this.tagName = tag.toUpperCase(); this.id = id; this.style = {}; this.dataset = {};
+      this.tagName = tag.toUpperCase(); this.id = id; this.style = { setProperty(name, value) { this[name] = value; } }; this.dataset = {};
       this.classes = new Set(); this.children = []; this.attributes = {}; this.events = {};
       this.classList = {
         add: (...names) => names.forEach(n => this.classes.add(n)),
@@ -26,6 +26,8 @@ function harness() {
         toggle: (n, value = !this.classes.has(n)) => { value ? this.classes.add(n) : this.classes.delete(n); }
       };
       this.paused = true; this.ended = false;
+      this.clientWidth = 300; this.clientHeight = 400; this.offsetLeft = 10; this.offsetTop = 20;
+      this.clientLeft = this.clientTop = 4; this.naturalWidth = tag === "img" ? 600 : 0;
     }
     get firstElementChild() { return this.children[0]; }
     appendChild(child) { if (child.tagName === "FRAGMENT") this.children.push(...child.children); else this.children.push(child); return child; }
@@ -135,4 +137,39 @@ test("completed Motion background file stays paused and is reused with no second
   await h.api.featured.toggle();
   assert.equal(h.api.featured.video.paused,false);
   assert.equal(h.network.filter(x=>x==="motion-a").length,1);
+});
+
+test("Motion keeps the existing still frame on both viewers, independent of video aspect ratio", async () => {
+  const h=harness(); await until(()=>h.api.featured.photoReady);
+  h.api.openAlbum();
+  const featured=h.api.featured;
+  await featured.toggle();
+  assert.equal(featured.image.style.display,"block");
+  assert(featured.video.classList.contains("motion-playing"));
+  assert(featured.video.classList.contains("motion-framed"));
+  assert.equal(featured.video.style["--motion-left"],"14px");
+  assert.equal(featured.video.style["--motion-top"],"24px");
+  assert.equal(featured.video.style["--motion-width"],"300px");
+  assert.equal(featured.video.style["--motion-height"],"400px");
+  // A portrait/landscape or viewport resize repositions the inner video.
+  featured.image.clientWidth=400; featured.image.clientHeight=300;
+  featured.alignMotionFrame();
+  assert.equal(featured.video.style["--motion-width"],"400px");
+  assert.equal(featured.video.style["--motion-height"],"300px");
+  await featured.toggle();
+  assert(!featured.video.classList.contains("motion-framed"));
+  assert.equal(featured.image.style.display,"block");
+  h.api.openLightbox(2); // photo a, which has Motion
+  await until(()=>h.api.lightbox.photoReady);
+  const viewer=h.api.lightbox;
+  await viewer.toggle();
+  assert.equal(viewer.image.style.display,"block");
+  assert(viewer.video.classList.contains("motion-framed"));
+  viewer.video.ended=true; viewer.video.emit("ended");
+  assert(!viewer.video.classList.contains("motion-framed"));
+  assert.equal(viewer.image.style.display,"block");
+  h.api.closeLightbox();
+  h.api.renderPhoto(4);
+  assert(!featured.video.classList.contains("motion-playing"));
+  assert.equal(featured.image.style.display,"none");
 });
