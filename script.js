@@ -100,6 +100,10 @@ class Viewer {
     this.motionTask = null;
     this.togglePending = false;
     this.photoReady = false;
+    this.framePainted = false;
+    this.snapshot = null;
+    this.fade = null;
+    this.snapshotFade = null;
     const resizeFrame = () => this.alignMotionFrame();
     if ("ResizeObserver" in window) {
       const observer = new ResizeObserver(resizeFrame);
@@ -178,8 +182,75 @@ class Viewer {
     if (this.image.id === "featuredImage") positionPhotoMetadata();
   }
 
-  reset() {
+  // Keep the previous frame at its own dimensions. A small display-sized
+  // canvas preserves the decoded pixels without another media request.
+  captureFrame() {
+    const image = this.image;
+    if (!this.framePainted || !image.naturalWidth || !image.clientWidth) return;
+    if (this.snapshot && this.fade && Number(getComputedStyle(image).opacity) < .5) return;
+    const rect = image.getBoundingClientRect();
+    const style = getComputedStyle(image);
+    const scale = Math.min(window.devicePixelRatio || 1, 2);
+    const canvas = document.createElement("canvas");
+    canvas.className = "photo-transition-snapshot";
+    canvas.setAttribute("aria-hidden", "true");
+    canvas.width = Math.max(1, Math.round(image.clientWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.clientHeight * scale));
+    try {
+      canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+    } catch { return; }
+    canvas.style.width = rect.width + "px";
+    canvas.style.height = rect.height + "px";
+    canvas.style.border = style.border;
+    canvas.style.borderRadius = style.borderRadius;
+    this.snapshot?.remove();
+    this.snapshot = canvas;
+    image.parentElement.append(canvas);
+  }
+
+  setAwaiting(waiting) {
+    this.image.parentElement.classList.toggle("photo-awaiting", waiting);
+    this.date.classList.toggle("photo-awaiting-control", waiting);
+    this.button.classList.toggle("photo-awaiting-control", waiting);
+  }
+
+  clearTransition(keepSnapshot = false) {
+    this.fade?.cancel();
+    this.snapshotFade?.cancel();
+    this.fade = this.snapshotFade = null;
+    this.image.parentElement.classList.remove("photo-fading");
+    this.setAwaiting(false);
+    if (!keepSnapshot) {
+      this.snapshot?.remove();
+      this.snapshot = null;
+    }
+  }
+
+  revealFrame() {
+    this.setAwaiting(false);
+    this.framePainted = true;
+    if (!this.snapshot) return;
+    if (!this.image.animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      this.clearTransition();
+      return;
+    }
+    const panel = this.image.parentElement;
+    panel.classList.add("photo-fading");
+    const options = { duration: 420, easing: "cubic-bezier(.22,.61,.36,1)", fill: "both" };
+    const fade = this.image.animate([{ opacity: 0 }, { opacity: 1 }], options);
+    this.fade = fade;
+    this.snapshotFade = this.snapshot.animate([
+      { opacity: 1, offset: 0 }, { opacity: 1, offset: .24 }, { opacity: 0, offset: 1 }
+    ], options);
+    fade.finished.then(() => {
+      if (this.fade === fade) this.clearTransition();
+    }).catch(() => {});
+  }
+
+  reset(keepSnapshot = false) {
     this.generation++;
+    this.clearTransition(keepSnapshot);
+    this.framePainted = false;
     clearTimeout(this.originalTimer);
     this.originalTimer = null;
     if (this.original) {
@@ -206,7 +277,9 @@ class Viewer {
   }
 
   render(photo, afterPaint = () => {}) {
-    this.reset();
+    const transition = !isVideo(photo) && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (transition) this.captureFrame();
+    this.reset(transition);
     this.photo = photo;
     const generation = this.generation;
     const date = formatDate(photo);
@@ -224,6 +297,7 @@ class Viewer {
       afterPaint();
       return;
     }
+    this.setAwaiting(true);
     this.showStill();
     this.loadPhoto(photo, generation, afterPaint);
   }
@@ -231,15 +305,23 @@ class Viewer {
   loadPhoto(photo, generation, afterPaint) {
     const { thumb, original } = photo;
     const image = this.image;
-    let painted = false, originalStarted = false, originalReady = false;
+    let painted = false, originalStarted = false, originalReady = false, originalFailed = false;
     const paint = () => {
       if (!this.valid(generation)) return;
       this.onPaint();
       this.alignMotionFrame();
       if (!painted) {
         painted = true;
+        this.revealFrame();
         afterPaint();
       }
+    };
+    const fail = () => {
+      if (!this.valid(generation) || painted) return;
+      image.removeAttribute("src");
+      this.clearTransition();
+      this.button.hidden = true;
+      afterPaint();
     };
     const startOriginal = () => {
       if (!this.valid(generation) || originalStarted || !original || original === thumb) return;
@@ -252,6 +334,10 @@ class Viewer {
       request.onload = async () => {
         try { await request.decode(); } catch {}
         if (!this.valid(generation)) return;
+        // The original may finish downloading during the dissolve. Swap it
+        // after the first frame settles, without a second animation.
+        if (this.fade) await this.fade.finished.catch(() => {});
+        if (!this.valid(generation)) return;
         originalReady = true;
         image.src = original;
         this.original = null;
@@ -259,7 +345,8 @@ class Viewer {
       request.onerror = () => {
         if (this.valid(generation)) {
           this.original = null;
-          if (!painted) afterPaint();
+          originalFailed = true;
+          if (!painted && (!image.getAttribute("src") || (image.complete && !image.naturalWidth))) fail();
           this.photoReady = painted;
           this.prefetchMotion();
         }
@@ -268,11 +355,13 @@ class Viewer {
     };
     image.fetchPriority = "high";
     image.decoding = "async";
-    image.onload = () => {
-      if (!this.valid(generation)) return;
+    image.onload = async () => {
+      const source = image.src;
+      try { await image.decode(); } catch {}
+      if (!this.valid(generation) || image.src !== source || !image.naturalWidth) return;
       paint();
       if (!originalReady) startOriginal();
-      if (originalReady || !original || original === thumb) {
+      if (originalReady || originalFailed || !original || original === thumb) {
         this.photoReady = true;
         this.prefetchMotion();
       }
@@ -280,7 +369,7 @@ class Viewer {
     image.onerror = () => {
       if (!this.valid(generation)) return;
       startOriginal();
-      if (!originalStarted) afterPaint();
+      if (!originalStarted || originalReady || !this.original) fail();
     };
     if (thumb) {
       image.src = thumb;
@@ -290,8 +379,7 @@ class Viewer {
       image.src = original;
       originalStarted = originalReady = true;
     } else {
-      image.removeAttribute("src");
-      afterPaint();
+      fail();
     }
   }
 
@@ -335,7 +423,8 @@ class Viewer {
 
   async toggle() {
     const photo = this.photo;
-    if (!photo || this.togglePending) return;
+    if (!photo || this.togglePending || (!isVideo(photo) && !this.framePainted)) return;
+    if (this.fade) this.clearTransition();
     const video = this.video;
     if (isVideo(photo)) {
       if (video.paused) video.play().catch(() => {});
