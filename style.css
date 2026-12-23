@@ -97,7 +97,7 @@ h1 em { font-family: var(--serif); font-weight: 400; }
   position: absolute; z-index: 1; inset: 0; width: auto; height: auto;
   max-width: 100%; max-height: 100%; margin: auto; object-fit: contain;
 }
-#featuredImageWrap > #featuredImage { border: 4px solid #fff; border-radius: 14px; display: block; transition: opacity .12s linear; }
+#featuredImageWrap > #featuredImage { border: 4px solid #fff; border-radius: 14px; display: block; }
 .media-video { display: none !important; }
 .media-video.visible { display: block !important; }
 .image-vignette { position: absolute; z-index: 2; inset: 0; background: linear-gradient(0deg,rgba(0,0,0,.55),transparent 30%); pointer-events: none; }
@@ -168,7 +168,7 @@ h1 em { font-family: var(--serif); font-weight: 400; }
 .lightbox { position: fixed; z-index: 50; inset: 0; background: rgba(5,5,5,.97); display: flex; align-items: center; justify-content: center; opacity: 0; visibility: hidden; transition: opacity .25s,visibility .25s; padding: 70px 9vw; }
 .lightbox.open { opacity: 1; visibility: visible; }
 .lightbox-media { position: relative; isolation: isolate; overflow: hidden; width: 100%; height: 100%; display: flex; justify-content: center; align-items: center; }
-#lightboxMedia > img { z-index: 1; display: block; max-width: 100%; max-height: 100%; margin: auto; object-fit: contain; border: 4px solid #fff; transition: opacity .12s linear; }
+#lightboxMedia > img { z-index: 1; display: block; max-width: 100%; max-height: 100%; margin: auto; object-fit: contain; border: 4px solid #fff; }
 #lightboxMedia > video { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; max-width: 100%; max-height: 100%; margin: auto; object-fit: contain; }
 .lightbox-motion-toggle { z-index: 2; }
 /* Keep Motion below the actual still, with equal space above to center the frame. */
@@ -233,3 +233,16 @@ h1 em { font-family: var(--serif); font-weight: 400; }
   border: 0; object-fit: cover;
 }
 #featuredImageWrap > video.motion-framed { border-radius: 10px; }
+
+/* A dissolve uses only two independently sized frames inside the existing
+   viewer. The canvas never participates in layout or receives touches. */
+.photo-transition-snapshot {
+  position: absolute; z-index: 1; left: 50%; top: 50%;
+  transform: translate(-50%, -50%); max-width: 100%; max-height: 100%;
+  pointer-events: none; display: block; margin: 0;
+}
+.photo-awaiting > img { opacity: 0; }
+.photo-awaiting-control { visibility: hidden; }
+#featuredImageWrap.photo-fading > #featuredImage,
+#lightboxMedia.photo-fading > #lightboxImage { z-index: 2; }
+#featuredImageWrap.photo-fading > .image-meta { z-index: 3; }
