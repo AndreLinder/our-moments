@@ -1,13 +1,13 @@
 const API = "https://cloud-api.yandex.net/v1/disk/resources";
 const ROOT_FOLDER = "/our-moments";
-const FOLDERS = new Set(["photos", "videos", "live"]);
+const FOLDERS = ["photos", "videos", "live"];
 const IMAGE_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".webp", ".avif"]);
 const VIDEO_EXTENSIONS = new Set([".mp4", ".webm", ".mov"]);
 
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { "Content-Type": "application/json; charset=utf-8", ...headers },
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...headers },
   });
 }
 
@@ -24,25 +24,33 @@ function stem(path) {
 }
 
 function isoDate(item) {
-  const value = item.created || item.modified || "";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "1970-01-01" : date.toISOString().slice(0, 10);
+  for (const value of [item.created, item.modified]) {
+    const date = new Date(value || "");
+    if (!Number.isNaN(date.getTime())) return date.toISOString().slice(0, 10);
+  }
+  return null;
+}
+
+function versionOf(item) {
+  return [item.revision, item.modified, item.size]
+    .filter(value => value !== undefined && value !== null && value !== "")
+    .join("-");
+}
+
+function fileUrl(endpoint, path, item, extra = {}) {
+  const params = { ...extra, path };
+  const version = versionOf(item);
+  if (version) params.v = version;
+  return endpoint + "?" + Object.entries(params)
+    .map(([key, value]) => key + "=" + encodeURIComponent(value)).join("&");
 }
 
 function mediaUrl(path, item) {
-  const version = [item.revision, item.modified, item.size]
-    .filter(value => value !== undefined && value !== null && value !== "")
-    .join("-");
-  const url = "/media?path=" + encodeURIComponent(path);
-  return version ? url + "&v=" + encodeURIComponent(version) : url;
+  return fileUrl("/media", path, item);
 }
 
 function thumbnailUrl(path, item) {
-  const version = [item.revision, item.modified, item.size]
-    .filter(value => value !== undefined && value !== null && value !== "")
-    .join("-");
-  const query = "?size=XL&path=" + encodeURIComponent(path);
-  return version ? query + "&v=" + encodeURIComponent(version) : query;
+  return fileUrl("/thumbnail", path, item, { size: "XL" });
 }
 
 async function apiGet(url, params, env) {
@@ -67,13 +75,12 @@ async function apiGet(url, params, env) {
   }
 
   if (!response.ok) {
-    let detail = "";
+    const raw = await response.text();
+    let detail = raw.slice(0, 200);
     try {
-      const body = await response.json();
-      detail = body.message || body.description || "";
-    } catch {
-      detail = (await response.text()).slice(0, 200);
-    }
+      const body = JSON.parse(raw);
+      detail = body.message || body.description || detail;
+    } catch {}
     throw new Error(`Яндекс Диск ответил ${response.status}: ${detail}`);
   }
 
@@ -121,13 +128,11 @@ async function listFolder(path, env) {
 }
 
 async function buildManifest(env) {
-  const folders = [...FOLDERS];
+  const folders = FOLDERS;
   const folderResults = await Promise.all(
     folders.map(folder => listFolder(ROOT_FOLDER + "/" + folder, env))
   );
-  const allFiles = Object.fromEntries(
-    folders.map((folder, index) => [folder, folderResults[index]])
-  );
+  const allFiles = Object.fromEntries(folders.map((folder, index) => [folder, folderResults[index]]));
 
   const liveByStem = new Map();
   for (const item of allFiles.live) {
@@ -141,22 +146,11 @@ async function buildManifest(env) {
     const path = item._relative_path;
     if (!IMAGE_EXTENSIONS.has(extension(path))) continue;
 
-    const version = [item.revision, item.modified, item.size]
-      .filter(value => value !== undefined && value !== null && value !== "")
-      .join("-");
-    const query = "&path=" + encodeURIComponent(path) +
-      (version ? "&v=" + encodeURIComponent(version) : "");
-    const exif = item.exif || {};
     const entry = {
-      // Use the authenticated metadata endpoint to obtain a fresh preview URL.
-      // Do not expose Yandex's preview URL to the browser.
-      thumb: "/thumbnail?size=XL" + query,
-      large: "/thumbnail?size=XL" + query,
+      thumb: thumbnailUrl(path, item),
       original: mediaUrl(path, item),
       added: isoDate(item),
-      date: exif.date_time || "",
-      latitude: exif.gps_latitude !== null && exif.gps_latitude !== undefined && exif.gps_latitude !== "" && Number.isFinite(Number(exif.gps_latitude)) ? Number(exif.gps_latitude) : null,
-      longitude: exif.gps_longitude !== null && exif.gps_longitude !== undefined && exif.gps_longitude !== "" && Number.isFinite(Number(exif.gps_longitude)) ? Number(exif.gps_longitude) : null,
+      date: item.exif?.date_time || "",
       type: "photo",
     };
     const motionFile = liveByStem.get(stem(path));
@@ -169,33 +163,31 @@ async function buildManifest(env) {
   for (const item of allFiles.videos) {
     const path = item._relative_path;
     if (!VIDEO_EXTENSIONS.has(extension(path))) continue;
-    const exif = item.exif || {};
     entries.push({
       src: mediaUrl(path, item),
-      preview: "/thumbnail" + thumbnailUrl(path, item),
+      preview: thumbnailUrl(path, item),
       type: "video",
       added: isoDate(item),
-      date: exif.date_time || "",
-      latitude: exif.gps_latitude !== null && exif.gps_latitude !== undefined && exif.gps_latitude !== "" && Number.isFinite(Number(exif.gps_latitude)) ? Number(exif.gps_latitude) : null,
-      longitude: exif.gps_longitude !== null && exif.gps_longitude !== undefined && exif.gps_longitude !== "" && Number.isFinite(Number(exif.gps_longitude)) ? Number(exif.gps_longitude) : null,
+      date: item.exif?.date_time || "",
     });
   }
 
   entries.sort((a, b) =>
     (a.type === "video" ? 1 : 0) - (b.type === "video" ? 1 : 0) ||
-    b.added.localeCompare(a.added) ||
-    (b.large || b.src || "").localeCompare(a.large || a.src || "")
+    (b.added || "").localeCompare(a.added || "") ||
+    (b.thumb || b.src || "").localeCompare(a.thumb || a.src || "")
   );
   return entries;
 }
 
-async function photos(request, env, ctx) {
+async function photos(env) {
   if (!(env.YANDEX_ACCESS_TOKEN || "").trim()) return json({ error: "Не задан секрет YANDEX_ACCESS_TOKEN" }, 503);
 
   try {
     const manifest = await buildManifest(env);
     return json(manifest, 200, {
-      "Cache-Control": "no-store",
+      "Cache-Control": "public, max-age=0, s-maxage=15, must-revalidate, stale-if-error=0",
+      "X-Robots-Tag": "noindex, nofollow",
     });
   } catch (error) {
     return json({ error: error.message || "Не удалось получить список файлов" }, 502);
@@ -203,11 +195,12 @@ async function photos(request, env, ctx) {
 }
 
 function validateMediaPath(path) {
-  if (!path || path.includes("\\") || path.split("/").some(part => part === "." || part === "..")) {
-    return false;
-  }
-  const parts = path.split("/").filter(Boolean);
-  return parts.length >= 2 && FOLDERS.has(parts[0]);
+  if (!path || path.includes("\\") || /[\x00-\x1f]/.test(path)) return false;
+  const parts = path.split("/");
+  if (parts.length < 2 || parts.some(part => !part || part === "." || part === "..")) return false;
+  const ext = extension(path);
+  return parts[0] === "photos" ? IMAGE_EXTENSIONS.has(ext)
+    : (parts[0] === "videos" || parts[0] === "live") && VIDEO_EXTENSIONS.has(ext);
 }
 
 async function thumbnail(request, env) {
@@ -215,7 +208,7 @@ async function thumbnail(request, env) {
 
   const url = new URL(request.url);
   const path = (url.searchParams.get("path") || "").replace(/^\/+/, "");
-  const size = url.searchParams.get("size") || "M";
+  const size = url.searchParams.get("size") || "XL";
   const isPhoto = path.startsWith("photos/") && IMAGE_EXTENSIONS.has(extension(path));
   const isVideo = path.startsWith("videos/") && VIDEO_EXTENSIONS.has(extension(path));
   if (!validateMediaPath(path) || (!isPhoto && !isVideo)) {
@@ -250,8 +243,11 @@ async function thumbnail(request, env) {
       status: 200,
       headers: {
         "Content-Type": upstream.headers.get("Content-Type") || "image/jpeg",
-        "Cache-Control": "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400",
+        "Cache-Control": url.searchParams.get("v")
+          ? "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400"
+          : "public, max-age=0, s-maxage=60, must-revalidate, stale-if-error=0",
         "X-Robots-Tag": "noindex, nofollow",
+        "X-Content-Type-Options": "nosniff",
       },
     });
   } catch (error) {
@@ -259,11 +255,11 @@ async function thumbnail(request, env) {
   }
 }
 
-async function media(request, env, ctx) {
+async function media(request, env) {
   if (!(env.YANDEX_ACCESS_TOKEN || "").trim()) return json({ error: "YANDEX_ACCESS_TOKEN не настроен" }, 503);
 
   const requestUrl = new URL(request.url);
-  const path = requestUrl.searchParams.get("path") || "";
+  const path = (requestUrl.searchParams.get("path") || "").replace(/^\/+/, "");
   if (!validateMediaPath(path)) {
     return json({ error: "Недопустимый путь к файлу" }, 400);
   }
@@ -271,7 +267,7 @@ async function media(request, env, ctx) {
   const isImage = IMAGE_EXTENSIONS.has(extension(path));
 
   try {
-    const data = await apiGet(API + "/download", { path: "disk:" + ROOT_FOLDER + "/" + path.replace(/^\//, "") }, env);
+    const data = await apiGet(API + "/download", { path: "disk:" + ROOT_FOLDER + "/" + path }, env);
     if (!data.href) throw new Error("Яндекс Диск не вернул ссылку на скачивание");
 
     // Workers Cache stores complete 200 responses and performs byte-range slicing
@@ -290,7 +286,7 @@ async function media(request, env, ctx) {
       "Content-Type": upstream.headers.get("Content-Type") || "application/octet-stream",
       "Content-Disposition": "inline",
       "X-Robots-Tag": "noindex, nofollow",
-      "Cache-Control": isImage
+      "Cache-Control": isImage && requestUrl.searchParams.get("v")
         ? "public, max-age=2592000, immutable"
         : "public, max-age=300",
       "Accept-Ranges": upstream.headers.get("Accept-Ranges") || "bytes",
@@ -311,28 +307,23 @@ async function media(request, env, ctx) {
 }
 
 export default {
-  async fetch(request, env, ctx) {
+  async fetch(request, env) {
     const url = new URL(request.url);
 
     if (url.pathname === "/api/health") {
       const token = (env.YANDEX_ACCESS_TOKEN || "").trim();
-      console.log("AUTH CHECK:", {
-        tokenExists: Boolean(token),
-        tokenLength: token.length,
-        oldKeyExists: Boolean(env.YANDEX_PUBLIC_KEY || env.PUBLIC_YANDEX_KEY),
-      });
       return json({ ok: true, oauthConfigured: Boolean(token) }, 200, {
         "Cache-Control": "no-store",
       });
     }
     if (url.pathname === "/api/photos" && request.method === "GET") {
-      return photos(request, env, ctx);
+      return photos(env);
     }
     if (url.pathname === "/thumbnail" && (request.method === "GET" || request.method === "HEAD")) {
       return thumbnail(request, env);
     }
     if (url.pathname === "/media" && (request.method === "GET" || request.method === "HEAD")) {
-      return media(request, env, ctx);
+      return media(request, env);
     }
 
     return env.ASSETS.fetch(request);

@@ -10,8 +10,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Playfair+Display:wght@400;500&display=swap&subset=cyrillic" rel="stylesheet">
-  <link rel="preload" as="image" href="https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=2200&q=85">
-  <link rel="stylesheet" href="style.css">
+  <link rel="preload" as="image" media="(min-width: 701px)" href="https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=2200&q=85">
+  <link rel="preload" as="image" media="(max-width: 700px)" href="https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=1000&q=85">
+  <link rel="preload" as="fetch" href="/api/photos" crossorigin="anonymous">
+  <link rel="stylesheet" href="style.css?v=cloudflare-review-1">
 </head>
 <body>
   <div class="noise" aria-hidden="true"></div>
@@ -31,15 +33,13 @@
       <div class="gallery-wordmark wordmark" aria-label="К/А">К<span>/</span>А</div>
       <div class="featured-viewer" id="featuredViewer">
         <div class="featured-image-wrap" id="featuredImageWrap">
-          <img id="featuredImage" src="" alt="">
-          <video id="featuredVideo" class="media-video" playsinline preload="auto"></video>
-          <div class="media-loader" id="featuredLoader" hidden>ЗАГРУЗКА ВИДЕО</div>
+          <img id="featuredImage" alt="">
+          <video id="featuredVideo" class="media-video" playsinline preload="none"></video>
           <div class="image-vignette"></div>
-          <div class="image-meta"><span id="photoDate"></span></div>
+          <div class="image-meta" hidden><span id="photoDate"></span></div>
         </div>
         <div class="viewer-controls">
-          <div class="counter"><span id="currentNumber">01</span><span class="counter-line"></span><span id="totalNumber">04</span></div>
-          <div class="viewer-title" id="photoTitle"></div>
+          <div class="counter"><span id="currentNumber">01</span><span class="counter-line"></span><span id="totalNumber">00</span></div>
           <div class="arrows"><button id="prevButton" aria-label="Предыдущее фото"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="motion-indicator" id="motionToggle" type="button" aria-label="Воспроизвести движение" hidden>▶</button><button id="nextButton" aria-label="Следующее фото"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
         </div>
       </div>
@@ -54,14 +54,13 @@
     <button class="lightbox-close" id="lightboxClose" aria-label="Закрыть">×</button>
     <button class="lightbox-arrow lightbox-prev" id="lightboxPrev" aria-label="Предыдущее фото"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <div class="lightbox-media" id="lightboxMedia">
-      <img id="lightboxImage" src="" alt="">
-      <video id="lightboxVideo" class="media-video" playsinline preload="auto"></video>
-      <div class="media-loader" id="lightboxLoader" hidden>ЗАГРУЗКА ВИДЕО</div>
+      <img id="lightboxImage" alt="">
+      <video id="lightboxVideo" class="media-video" playsinline preload="none"></video>
       <button class="motion-indicator lightbox-motion-toggle" id="lightboxMotionToggle" type="button" aria-label="Повторить Live Photo" hidden>▶</button>
     </div>
     <button class="lightbox-arrow lightbox-next" id="lightboxNext" aria-label="Следующее фото"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <div class="lightbox-caption" id="lightboxCaption"></div>
   </div>
-  <script src="script.js?v=thumbnail-proxy-1"></script>
+  <script src="script.js?v=cloudflare-review-1" defer></script>
 </body>
 </html>

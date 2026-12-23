@@ -1,0 +1,138 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import vm from "node:vm";
+
+const source = await readFile(new URL("../script.js", import.meta.url), "utf8");
+const manifest = [
+  { type: "photo", thumb: "thumb-a", original: "original-a", motion: "motion-a", date: "2026:10:01 12:00:00", added: "2026-12-20" },
+  { type: "photo", thumb: "thumb-b", original: "original-b", motion: "motion-b", date: "2026:12:01 12:00:00", added: "2026-12-10" },
+  { type: "photo", thumb: "thumb-c", original: "original-c", date: "2026:02:31 09:00:00", added: "2026-11-10" },
+  { type: "photo", thumb: "thumb-d", original: "original-d", date: "", added: "1970-01-01" },
+  { type: "video", preview: "thumb-video", src: "video", added: "2026-12-15" },
+];
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+async function until(predicate) { for (let i=0;i<100;i++){ if (predicate()) return; await delay(5); } throw new Error("Timed out"); }
+function harness() {
+  const network = [], blobs = [], revoked = [];
+  class Element {
+    constructor(tag = "div", id = "") {
+      this.tagName = tag.toUpperCase(); this.id = id; this.style = {}; this.dataset = {};
+      this.classes = new Set(); this.children = []; this.attributes = {}; this.events = {};
+      this.classList = {
+        add: (...names) => names.forEach(n => this.classes.add(n)),
+        remove: (...names) => names.forEach(n => this.classes.delete(n)),
+        contains: n => this.classes.has(n),
+        toggle: (n, value = !this.classes.has(n)) => { value ? this.classes.add(n) : this.classes.delete(n); }
+      };
+      this.paused = true; this.ended = false;
+    }
+    get firstElementChild() { return this.children[0]; }
+    appendChild(child) { if (child.tagName === "FRAGMENT") this.children.push(...child.children); else this.children.push(child); return child; }
+    replaceChildren(...children) { this.children = []; children.forEach(c => this.appendChild(c)); }
+    addEventListener(name, fn) { (this.events[name] ||= []).push(fn); }
+    emit(name) { for (const fn of this.events[name] || []) fn({ target: this }); }
+    setAttribute(name, value) { this.attributes[name] = value; }
+    getAttribute(name) { return this.attributes[name] ?? null; }
+    removeAttribute(name) { delete this.attributes[name]; }
+    get src() { return this.attributes.src || ""; }
+    set src(value) {
+      this.attributes.src = value;
+      if (this.tagName === "IMG") {
+        network.push(value);
+        setTimeout(() => { if (this.src === value) this.onload?.(); }, 2);
+      }
+    }
+    getBoundingClientRect() { return { left: 0, bottom: 100, width: 100 }; }
+    scrollIntoView() {}
+    load() {}
+    pause() { this.paused = true; this.emit("pause"); }
+    async play() { assert(this.src.startsWith("blob:") || this.src === "video"); this.paused = false; this.emit("playing"); }
+    async decode() {}
+  }
+  const elements = new Map(), document = new Element("document");
+  document.body = new Element("body");
+  document.getElementById = id => {
+    if (!elements.has(id)) {
+      const tag = /Image$/.test(id) ? "img" : /Video$/.test(id) ? "video" : "div";
+      const item = new Element(tag,id);
+      item.parentElement = new Element();
+      elements.set(id,item);
+    }
+    return elements.get(id);
+  };
+  document.createElement = tag => new Element(tag);
+  document.createDocumentFragment = () => new Element("fragment");
+  class Observer { constructor(callback) { this.callback=callback; } observe() {} unobserve() {} }
+  const fakeUrl = { createObjectURL(blob) { const url="blob:"+blobs.length; blobs.push(blob);return url; }, revokeObjectURL(url) { revoked.push(url); } };
+  const ctx=vm.createContext({
+    document, window: { ResizeObserver: Observer, IntersectionObserver: Observer }, ResizeObserver: Observer, IntersectionObserver: Observer,
+    Image: class extends Element { constructor(){super("img");} },
+    URL:fakeUrl, Intl, AbortController, DOMException, Blob, console, setTimeout, clearTimeout,
+    fetch: async (url,{signal}={}) => {
+      if(url==="/api/photos") return {ok:true,json:async()=>structuredClone(manifest)};
+      network.push(url);
+      await new Promise((resolve,reject) => {
+        if(signal?.aborted) return reject(new DOMException("Aborted","AbortError"));
+        let timer=setTimeout(resolve,25);
+        signal?.addEventListener("abort",()=>{clearTimeout(timer);reject(new DOMException("Aborted","AbortError"));},{once:true});
+      });
+      return {ok:true,blob:async()=>new Blob(["file"])};
+    }
+  });
+  vm.runInContext(source + "\n globalThis.testAPI = { parseDate, captureDate, renderPhoto, openLightbox, closeLightbox, openAlbum, featured, lightbox, get archiveOrder(){return archiveOrder}, get current(){return current} };",ctx);
+  return {api:ctx.testAPI, elements,network,blobs,revoked};
+}
+test("initial cover loads only current still; background Motion starts on opening and click shares fetch", async () => {
+  const h=harness(); await until(()=>h.api.featured.photoReady);
+  assert(h.network.includes("thumb-a") && h.network.includes("original-a"));
+  assert(!h.network.some(url=>url.startsWith("motion") || /thumb-[bcd]/.test(url)));
+  h.api.openAlbum();
+  h.api.featured.prefetchMotion();
+  assert.equal(h.network.filter(x=>x==="motion-a").length,1);
+  const playing=h.api.featured.toggle();
+  await playing;
+  assert.equal(h.network.filter(x=>x==="motion-a").length,1);
+  assert.equal(h.api.featured.video.paused,false);
+  assert.equal(h.api.featured.video.src,"blob:0");
+  h.api.featured.video.ended=true; h.api.featured.video.emit("ended");
+  assert.equal(h.api.featured.image.style.display,"block");
+});
+test("moving away aborts background requests; stale callbacks cannot start the previous photo", async () => {
+  const h=harness();await until(()=>h.api.featured.photoReady);h.api.openAlbum();h.api.featured.prefetchMotion();
+  h.api.renderPhoto(1); await until(()=>h.api.featured.video.src.startsWith("blob:"));
+  assert(h.network.includes("motion-b"));
+  assert.equal(h.api.featured.photo.original,"original-b");
+  assert.equal(h.api.featured.video.src,"blob:0");
+  assert.equal(h.blobs.length,1);
+  assert.equal(h.api.featured.video.paused,true);
+});
+test("strict EXIF and missing date fallback, archive arrows independent of main gallery", async () => {
+  const h=harness();await until(()=>h.api.featured.photoReady);
+  assert.equal(h.api.parseDate("2026:02:31 09:00:00"),null);
+  assert.equal(h.api.captureDate(manifest[2]).getMonth(),10);
+  assert.equal(h.api.captureDate(manifest[3]),null);
+  assert.deepEqual(Array.from(h.api.archiveOrder),[1,2,0,3,4]);
+  h.api.openLightbox(0);assert.equal(h.api.lightbox.photo.thumb,"thumb-b");
+  h.api.openLightbox(1);assert.equal(h.api.lightbox.photo.thumb,"thumb-c");
+  h.api.closeLightbox();
+  assert.equal(h.api.current,0); assert.equal(h.api.featured.photo.thumb,"thumb-a");
+});
+test("ordinary video streams directly rather than fetching a Blob", async () => {
+  const h=harness();await until(()=>h.api.featured.photoReady);h.api.renderPhoto(4);
+  assert.equal(h.api.featured.video.src,"video");
+  assert.equal(h.api.featured.video.controls,true);
+  assert.equal(h.api.featured.video.muted,false);
+  assert.equal(h.api.featured.video.preload,"metadata");
+  await h.api.featured.toggle();assert.equal(h.api.featured.video.paused,false);
+  assert(!h.network.includes("video"));
+});
+test("completed Motion background file stays paused and is reused with no second download", async () => {
+  const h=harness();await until(()=>h.api.featured.photoReady);h.api.openAlbum();h.api.featured.prefetchMotion();
+  await until(()=>h.api.featured.video.src.startsWith("blob:"));
+  assert.equal(h.api.featured.video.paused,true);
+  assert.equal(h.api.featured.button.disabled,false);
+  await h.api.featured.toggle();
+  assert.equal(h.api.featured.video.paused,false);
+  assert.equal(h.network.filter(x=>x==="motion-a").length,1);
+});

@@ -1,33 +1,31 @@
 # Our Moments — Cloudflare Workers
 
-This branch contains a Cloudflare Workers version of the gallery.
-The original Render/Flask implementation remains unchanged on the `Cloud` branch.
+Галерея использует папки `/our-moments/photos`, `/our-moments/videos` и
+`/our-moments/live` на Яндекс Диске. Статические файлы (HTML, CSS, JS)
+отдаёт Cloudflare, Worker проксирует список, миниатюры и медиа.
 
-## Cloudflare deployment
+## Развёртывание
 
-1. In Cloudflare, create a Worker and connect this repository.
-2. Select the `Cloudflare` branch.
-3. Use the repository root as the project root. Wrangler configuration is in `wrangler.jsonc`.
-4. Add a Worker secret named `YANDEX_PUBLIC_KEY` with this value:
-   `https://disk.yandex.ru/d/9PhebuXmim0MXQ`
-5. Deploy the Worker.
+- В Cloudflare оставьте существующий Worker `our-moments-cloudflare`,
+  ветку `Cloudflare` и корень репозитория в качестве каталога проекта.
+- Требуется секрет `YANDEX_ACCESS_TOKEN` с доступом на чтение к нужным
+  файлам. Не добавляйте токен в репозиторий или клиентский код.
+- `/api/health` проверяет наличие настройки, `/api/photos` возвращает
+  каталог; `/thumbnail` и `/media` проксируют файлы.
+- Список кэшируется на Cloudflare до 15 секунд; версии в URL медиа
+  обеспечивают обновление кэша при изменении файлов. Видео поддерживает
+  запросы Range через Workers Caching. Motion текущего фото загружается целиком в фоне после оригинала;
+  кнопка использует тот же запрос и готовый Blob.
 
-The static gallery files are served as Worker Static Assets. The Worker handles
-`/api/health`, `/api/photos`, and `/media`, including byte-range requests
-required for video playback and seeking.
+## Локальная разработка
 
-## Local development
-
-Install Node.js, then run:
+Установите Node.js. Для работы с реальным Диском настройте локальный
+неотслеживаемый файл `.dev.vars` с `YANDEX_ACCESS_TOKEN`, затем запустите
+`npx wrangler dev`. Тесты с синтетическими данными не требуют токена:
 
 ```bash
-npx wrangler dev
+node --test tests/*.test.mjs
 ```
 
-For local testing, create an untracked `.dev.vars` file:
-
-```dotenv
-YANDEX_PUBLIC_KEY=https://disk.yandex.ru/d/9PhebuXmim0MXQ
-```
-
-Never commit `.dev.vars` or expose the secret in client-side code.
+Старые каталоги фото и видео в репозитории исключены из статических
+ресурсов. Worker получает актуальные снимки только с Диска.
