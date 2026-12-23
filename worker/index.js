@@ -265,6 +265,7 @@ async function media(request, env) {
   }
 
   const isImage = IMAGE_EXTENSIONS.has(extension(path));
+  const isMotion = path.startsWith("live/");
 
   try {
     const data = await apiGet(API + "/download", { path: "disk:" + ROOT_FOLDER + "/" + path }, env);
@@ -286,7 +287,7 @@ async function media(request, env) {
       "Content-Type": upstream.headers.get("Content-Type") || "application/octet-stream",
       "Content-Disposition": "inline",
       "X-Robots-Tag": "noindex, nofollow",
-      "Cache-Control": isImage && requestUrl.searchParams.get("v")
+      "Cache-Control": (isImage || isMotion) && requestUrl.searchParams.get("v")
         ? "public, max-age=2592000, immutable"
         : "public, max-age=300",
       "Accept-Ranges": upstream.headers.get("Accept-Ranges") || "bytes",
