@@ -605,6 +605,33 @@ function renderCollections() {
   if (albumOpened) startThumbnailObservers();
 }
 
+async function loadCover() {
+  const intro = $("intro");
+  const image = $("coverPhoto");
+  try {
+    const response = await fetch("/api/cover");
+    if (!response.ok) throw new Error("Не удалось получить обложку");
+    const cover = await response.json();
+    if (!cover) throw new Error("Файл cover не найден");
+    if (!albumOpened) {
+      // Prefer the XL preview: the sharp image and its blurred copy share the same URL.
+      for (const source of [cover.thumb, cover.original]) {
+        if (!source || albumOpened) break;
+        try {
+          image.src = source;
+          await image.decode();
+          if (!albumOpened) {
+            intro.querySelector(".intro-image").style.backgroundImage = `url("${image.src}")`;
+            intro.classList.add("cover-ready");
+          }
+          return;
+        } catch { /* Try the original if the preview is unavailable. */ }
+      }
+    }
+  } catch { /* The album remains usable even with no cover. */ }
+  intro.classList.add("cover-missing");
+}
+
 async function loadPhotos() {
   try {
     const response = await fetch("/api/photos");
@@ -696,4 +723,5 @@ bindSwipe($("featuredViewer"), direction => renderPhoto(current + direction));
 bindSwipe($("lightboxMedia"), direction => {
   if ($("lightbox").classList.contains("open")) openLightbox(archivePosition + direction);
 });
+loadCover();
 loadPhotos();

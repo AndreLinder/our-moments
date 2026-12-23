@@ -68,10 +68,11 @@ function harness() {
   class Observer { constructor(callback) { this.callback=callback; } observe() {} unobserve() {} }
   const fakeUrl = { createObjectURL(blob) { const url="blob:"+blobs.length; blobs.push(blob);return url; }, revokeObjectURL(url) { revoked.push(url); } };
   const ctx=vm.createContext({
-    document, window: { ResizeObserver: Observer, IntersectionObserver: Observer }, ResizeObserver: Observer, IntersectionObserver: Observer,
+    document, window: { ResizeObserver: Observer, IntersectionObserver: Observer, matchMedia: () => ({ matches: true }) }, ResizeObserver: Observer, IntersectionObserver: Observer,
     Image: class extends Element { constructor(){super("img");} },
     URL:fakeUrl, Intl, AbortController, DOMException, Blob, console, setTimeout, clearTimeout,
     fetch: async (url,{signal}={}) => {
+      if(url==="/api/cover") return {ok:true,json:async()=>null};
       if(url==="/api/photos") return {ok:true,json:async()=>structuredClone(manifest)};
       network.push(url);
       await new Promise((resolve,reject) => {

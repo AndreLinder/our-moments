@@ -17,10 +17,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Playfair+Display:wght@400;500&display=swap&subset=cyrillic" rel="stylesheet">
-  <link rel="preload" as="image" media="(min-width: 701px)" href="https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=2200&q=85">
-  <link rel="preload" as="image" media="(max-width: 700px)" href="https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=1000&q=85">
+  <link rel="preload" as="fetch" href="/api/cover" crossorigin="anonymous">
   <link rel="preload" as="fetch" href="/api/photos" crossorigin="anonymous">
-  <link rel="stylesheet" href="style.css?v=cloudflare-cover-cue-1">
+  <link rel="stylesheet" href="style.css?v=cloudflare-cover-photo-1">
 </head>
 <body class="album-locked">
   <div class="noise" aria-hidden="true"></div>
@@ -29,10 +28,11 @@
   </header>
   <main>
     <section class="intro" id="intro">
-      <div class="intro-image" role="img" aria-label="Обложка альбома"></div>
+      <div class="intro-image" aria-hidden="true"></div>
       <div class="intro-shade"></div>
       <div class="intro-content">
         <h1>Наши<br><em>воспоминания.</em></h1>
+        <div class="intro-frame" id="coverFrame"><img id="coverPhoto" alt="Обложка альбома" decoding="async" draggable="false"></div>
       </div>
       <div class="intro-footer"><span>2026 — ∞</span><span class="swipe-prompt" role="img" aria-label="Смахните влево, чтобы открыть альбом"><span class="swipe-chevron"></span><span class="swipe-chevron"></span><span class="swipe-chevron"></span></span></div>
     </section>
@@ -68,6 +68,6 @@
     <button class="lightbox-arrow lightbox-next" id="lightboxNext" aria-label="Следующее фото"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <div class="lightbox-caption" id="lightboxCaption"></div>
   </div>
-  <script src="script.js?v=cloudflare-dissolve-1" defer></script>
+  <script src="script.js?v=cloudflare-cover-photo-1" defer></script>
 </body>
 </html>

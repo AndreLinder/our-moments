@@ -194,8 +194,41 @@ async function photos(env) {
   }
 }
 
+// Cover is the only file allowed directly in the album root.
+function isCoverPath(path) {
+  return !path.includes("/") && stem(path) === "cover" && IMAGE_EXTENSIONS.has(extension(path));
+}
+
+async function cover(env) {
+  if (!(env.YANDEX_ACCESS_TOKEN || "").trim()) return json({ error: "YANDEX_ACCESS_TOKEN не настроен" }, 503);
+  try {
+    let offset = 0;
+    const matches = [];
+    while (true) {
+      const data = await apiGet(API, {
+        path: "disk:" + ROOT_FOLDER,
+        limit: 1000, offset, sort: "name",
+      }, env);
+      const page = data._embedded?.items || [];
+      matches.push(...page.filter(item => item.type === "file" && isCoverPath(item.name)));
+      offset += page.length;
+      if (!page.length || offset >= (data._embedded?.total ?? page.length)) break;
+    }
+    const priority = [".webp", ".jpg", ".jpeg", ".png", ".avif"];
+    matches.sort((a, b) => priority.indexOf(extension(a.name)) - priority.indexOf(extension(b.name)) ||
+      a.name.localeCompare(b.name));
+    const item = matches[0];
+    return json(item ? { thumb: thumbnailUrl(item.name, item), original: mediaUrl(item.name, item) } : null,
+      200, { "Cache-Control": "public, max-age=0, s-maxage=15, must-revalidate, stale-if-error=0",
+        "X-Robots-Tag": "noindex, nofollow" });
+  } catch (error) {
+    return json({ error: error.message || "Не удалось получить обложку" }, 502);
+  }
+}
+
 function validateMediaPath(path) {
   if (!path || path.includes("\\") || /[\x00-\x1f]/.test(path)) return false;
+  if (isCoverPath(path)) return true;
   const parts = path.split("/");
   if (parts.length < 2 || parts.some(part => !part || part === "." || part === "..")) return false;
   const ext = extension(path);
@@ -209,7 +242,7 @@ async function thumbnail(request, env) {
   const url = new URL(request.url);
   const path = (url.searchParams.get("path") || "").replace(/^\/+/, "");
   const size = url.searchParams.get("size") || "XL";
-  const isPhoto = path.startsWith("photos/") && IMAGE_EXTENSIONS.has(extension(path));
+  const isPhoto = isCoverPath(path) || (path.startsWith("photos/") && IMAGE_EXTENSIONS.has(extension(path)));
   const isVideo = path.startsWith("videos/") && VIDEO_EXTENSIONS.has(extension(path));
   if (!validateMediaPath(path) || (!isPhoto && !isVideo)) {
     return json({ error: "Недопустимый путь к превью" }, 400);
@@ -316,6 +349,9 @@ export default {
       return json({ ok: true, oauthConfigured: Boolean(token) }, 200, {
         "Cache-Control": "no-store",
       });
+    }
+    if (url.pathname === "/api/cover" && request.method === "GET") {
+      return cover(env);
     }
     if (url.pathname === "/api/photos" && request.method === "GET") {
       return photos(env);
