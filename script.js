@@ -350,25 +350,26 @@ function closeLightbox() {
   $("lightboxMotionToggle").hidden = true;
   document.body.style.overflow = "";
 }
+function getArchiveDate(photo) {
+  const value = photo.date;
+  if (value) {
+    const match = String(value).match(/^(\d{4}):(\d{2}):(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/);
+    const exifDate = match
+      ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), Number(match[4]), Number(match[5]), Number(match[6]))
+      : new Date(value);
+    if (!Number.isNaN(exifDate.getTime())) return exifDate;
+  }
+  if (photo.added) {
+    const addedDate = new Date(photo.added + "T12:00:00");
+    if (!Number.isNaN(addedDate.getTime())) return addedDate;
+  }
+  return null;
+}
+
 function renderCollections() {
   $("thumbnailRow").innerHTML = "";
   $("photoGrid").innerHTML = "";
-  let previousMonth = null;
   photos.forEach((photo, index) => {
-    const dateKey = photo.added || "1970-01-01";
-    const parsed = dateKey === "1970-01-01" ? null : new Date(dateKey + "T12:00:00");
-    const monthKey = parsed && !Number.isNaN(parsed.getTime())
-      ? parsed.getFullYear() + "-" + String(parsed.getMonth() + 1).padStart(2, "0")
-      : "unknown";
-    if (monthKey !== previousMonth) {
-      const divider = document.createElement("h3");
-      divider.className = "date-divider";
-      divider.textContent = parsed
-        ? parsed.toLocaleDateString("ru-RU", { month: "long", year: "numeric" })
-        : "Дата добавления неизвестна";
-      $("photoGrid").appendChild(divider);
-      previousMonth = monthKey;
-    }
     const thumb = document.createElement("button");
     thumb.className = "thumbnail";
     thumb.type = "button";
@@ -383,6 +384,30 @@ function renderCollections() {
     thumb.appendChild(thumbImage);
     thumb.addEventListener("click", () => renderPhoto(index));
     $("thumbnailRow").appendChild(thumb);
+
+  });
+
+  const archivePhotos = photos
+    .map((photo, index) => ({ photo, index, date: getArchiveDate(photo) }))
+    .sort((a, b) => {
+      if (a.photo.type !== b.photo.type) return (a.photo.type === "video" ? 1 : 0) - (b.photo.type === "video" ? 1 : 0);
+      return (b.date?.getTime() ?? -Infinity) - (a.date?.getTime() ?? -Infinity) || a.index - b.index;
+    });
+
+  let previousMonth = null;
+  archivePhotos.forEach(({ photo, index, date }) => {
+    const monthKey = date
+      ? date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0")
+      : "unknown";
+    if (monthKey !== previousMonth) {
+      const divider = document.createElement("h3");
+      divider.className = "date-divider";
+      divider.textContent = date
+        ? date.toLocaleDateString("ru-RU", { month: "long", year: "numeric" })
+        : "Дата неизвестна";
+      $("photoGrid").appendChild(divider);
+      previousMonth = monthKey;
+    }
 
     const item = document.createElement("button");
     item.className = "grid-item";
