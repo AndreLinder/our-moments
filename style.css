@@ -171,6 +171,20 @@ h1 em { font-family: var(--serif); font-weight: 400; }
 #lightboxMedia > img { z-index: 1; display: block; max-width: 100%; max-height: 100%; margin: auto; object-fit: contain; border: 4px solid #fff; transition: opacity .12s linear; }
 #lightboxMedia > video { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; max-width: 100%; max-height: 100%; margin: auto; object-fit: contain; }
 .lightbox-motion-toggle { z-index: 2; }
+/* Keep Motion below the actual still, with equal space above to center the frame. */
+.lightbox-media:has(> .lightbox-motion-toggle:not([hidden])):not(:has(> video.visible:not(.motion-playing))) {
+  --motion-control-space: 54px;
+  flex-direction: column;
+}
+.lightbox-media:has(> .lightbox-motion-toggle:not([hidden])):not(:has(> video.visible:not(.motion-playing)))::after {
+  content: ""; order: -1; flex: 0 0 var(--motion-control-space);
+}
+#lightboxMedia:has(> .lightbox-motion-toggle:not([hidden])):not(:has(> video.visible:not(.motion-playing))) > img {
+  flex: 0 0 auto; margin: 0; max-height: calc(100% - 2 * var(--motion-control-space));
+}
+.lightbox-media:has(> .lightbox-motion-toggle:not([hidden])):not(:has(> video.visible:not(.motion-playing))) > .lightbox-motion-toggle {
+  position: static; flex: 0 0 38px; margin-top: 16px;
+}
 .lightbox-close { position: absolute; top: 24px; right: 30px; border: 0; background: none; color: white; font-size: 34px; font-weight: 200; }
 .lightbox-arrow { position: absolute; top: 50%; transform: translateY(-50%); }
 .lightbox-prev { left: 25px; } .lightbox-next { right: 25px; }
