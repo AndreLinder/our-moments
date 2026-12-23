@@ -353,18 +353,21 @@ function closeLightbox() {
 function renderCollections() {
   $("thumbnailRow").innerHTML = "";
   $("photoGrid").innerHTML = "";
-  let previousDate = null;
+  let previousMonth = null;
   photos.forEach((photo, index) => {
     const dateKey = photo.added || "1970-01-01";
-    if (dateKey !== previousDate) {
+    const parsed = dateKey === "1970-01-01" ? null : new Date(dateKey + "T12:00:00");
+    const monthKey = parsed && !Number.isNaN(parsed.getTime())
+      ? parsed.getFullYear() + "-" + String(parsed.getMonth() + 1).padStart(2, "0")
+      : "unknown";
+    if (monthKey !== previousMonth) {
       const divider = document.createElement("h3");
       divider.className = "date-divider";
-      const parsed = new Date(dateKey + "T12:00:00");
-      divider.textContent = dateKey === "1970-01-01"
-        ? "Дата добавления неизвестна"
-        : parsed.toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" });
+      divider.textContent = parsed
+        ? parsed.toLocaleDateString("ru-RU", { month: "long", year: "numeric" })
+        : "Дата добавления неизвестна";
       $("photoGrid").appendChild(divider);
-      previousDate = dateKey;
+      previousMonth = monthKey;
     }
     const thumb = document.createElement("button");
     thumb.className = "thumbnail";
