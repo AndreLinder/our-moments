@@ -77,8 +77,23 @@ h1, h2 { font-weight: 400; letter-spacing: -.055em; }
   60% { opacity: .45; transform: translateX(-3px) rotate(45deg); }
 }
 
-/* Gallery */
-.gallery-section { padding: 48px 10vw 110px; }
+/* Gallery: two soft full-section color fields, independent of photo dimensions. */
+@property --ambient-upper {
+  syntax: "<color>"; inherits: false; initial-value: rgba(58,49,39,.62);
+}
+@property --ambient-lower {
+  syntax: "<color>"; inherits: false; initial-value: rgba(35,40,47,.52);
+}
+.gallery-section {
+  --ambient-upper: rgba(58,49,39,.62);
+  --ambient-lower: rgba(35,40,47,.52);
+  padding: 48px 10vw 110px;
+  background:
+    radial-gradient(ellipse 75% 42% at 82% 20%, var(--ambient-upper), transparent 100%),
+    radial-gradient(ellipse 75% 38% at 10% 62%, var(--ambient-lower), transparent 100%),
+    var(--bg);
+  transition: --ambient-upper .8s ease, --ambient-lower .8s ease;
+}
 .gallery-wordmark { display: block; width: fit-content; margin: 0 auto 20px; text-align: center; }
 .featured-image-wrap {
   position: relative; isolation: isolate; overflow: hidden;
@@ -86,7 +101,7 @@ h1, h2 { font-weight: 400; letter-spacing: -.055em; }
   aspect-ratio: 3 / 4; min-height: 0; max-height: min(66vw, 680px);
   margin-inline: auto; background: transparent;
 }
-#featuredImageWrap::before, #lightboxMedia::before {
+#lightboxMedia::before {
   content: ""; position: absolute; z-index: 0; inset: 5%; pointer-events: none;
   background: radial-gradient(ellipse at center, rgba(255,244,224,.20) 0%, rgba(255,244,224,.10) 38%, rgba(255,244,224,.035) 58%, transparent 76%);
   filter: blur(24px);

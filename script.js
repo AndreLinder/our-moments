@@ -36,6 +36,55 @@ function formatDate(photo) {
   return date ? captureFormatter.format(date) : "";
 }
 
+// Sample a decoded still at tiny size: no additional requests or full-size pixel reads.
+const AMBIENT_NEUTRAL = ["rgba(58,49,39,.62)", "rgba(35,40,47,.52)"];
+function ambientPalette(image) {
+  try {
+    const size = 24;
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = size;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return AMBIENT_NEUTRAL;
+    ctx.drawImage(image, 0, 0, size, size);
+    const pixels = ctx.getImageData(0, 0, size, size).data;
+    const regions = [[0, 0, 0, 0], [0, 0, 0, 0]];
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const i = (y * size + x) * 4;
+        const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
+        const high = Math.max(r, g, b), low = Math.min(r, g, b);
+        if (high < 12 || pixels[i + 3] < 128) continue;
+        // Prefer useful colors over pure white highlights and deep black.
+        const weight = (.2 + 2 * (high - low) / 255) * (.25 + high / 255);
+        const u = x / (size - 1), v = y / (size - 1);
+        const weights = [weight * (.12 + u) * (1.12 - v), weight * (1.12 - u) * (.12 + v)];
+        regions.forEach((sum, index) => {
+          const w = weights[index];
+          sum[0] += r * w; sum[1] += g * w; sum[2] += b * w; sum[3] += w;
+        });
+      }
+    }
+    return regions.map((sum, index) => {
+      if (!sum[3]) return AMBIENT_NEUTRAL[index];
+      const rgb = sum.slice(0, 3).map(value => value / sum[3]);
+      // Keep even very bright or saturated photos within the dark UI palette.
+      const strength = index === 0 ? 72 : 60;
+      const scale = Math.min(1.3, strength / Math.max(1, ...rgb));
+      const channels = rgb.map(value => Math.round(7 + value * scale * .9));
+      return "rgba(" + channels.join(",") + "," + (index === 0 ? ".65" : ".55") + ")";
+    });
+  } catch {
+    // A blocked canvas/readback must never interfere with image display.
+    return AMBIENT_NEUTRAL;
+  }
+}
+function setGalleryAmbient(image) {
+  const [upper, lower] = image ? ambientPalette(image) : AMBIENT_NEUTRAL;
+  const style = $("gallery").style;
+  style.setProperty("--ambient-upper", upper);
+  style.setProperty("--ambient-lower", lower);
+}
+
 function positionPhotoMetadata() {
   const wrap = $("featuredImageWrap");
   const meta = $("photoDate").parentElement;
@@ -291,6 +340,7 @@ class Viewer {
     this.video.controls = isVideo(photo);
     this.video.preload = isVideo(photo) ? "metadata" : "none";
     if (isVideo(photo)) {
+      if (this.image.id === "featuredImage") setGalleryAmbient();
       this.image.removeAttribute("src");
       this.video.src = photo.src;
       this.showVideo();
@@ -312,6 +362,7 @@ class Viewer {
       this.alignMotionFrame();
       if (!painted) {
         painted = true;
+        if (image.id === "featuredImage") setGalleryAmbient(image);
         this.revealFrame();
         afterPaint();
       }
@@ -319,6 +370,7 @@ class Viewer {
     const fail = () => {
       if (!this.valid(generation) || painted) return;
       image.removeAttribute("src");
+      if (image.id === "featuredImage") setGalleryAmbient();
       this.clearTransition();
       this.button.hidden = true;
       afterPaint();

@@ -13,7 +13,7 @@ const manifest = [
 ];
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function until(predicate) { for (let i=0;i<100;i++){ if (predicate()) return; await delay(5); } throw new Error("Timed out"); }
-function harness() {
+function harness({ blockedCanvas = false } = {}) {
   const network = [], blobs = [], revoked = [];
   class Element {
     constructor(tag = "div", id = "") {
@@ -63,7 +63,23 @@ function harness() {
     }
     return elements.get(id);
   };
-  document.createElement = tag => new Element(tag);
+  document.createElement = tag => {
+    const element = new Element(tag);
+    if (tag === "canvas") {
+      let image;
+      element.getContext = () => ({
+        drawImage(source) { image = source; },
+        getImageData() {
+          if (blockedCanvas) throw new Error("blocked");
+          const color = image.src.endsWith("-b") ? [20, 70, 180, 255] : [190, 90, 20, 255];
+          const data = new Uint8ClampedArray(24 * 24 * 4);
+          for (let i = 0; i < data.length; i += 4) data.set(color, i);
+          return { data };
+        }
+      });
+    }
+    return element;
+  };
   document.createDocumentFragment = () => new Element("fragment");
   class Observer { constructor(callback) { this.callback=callback; } observe() {} unobserve() {} }
   const fakeUrl = { createObjectURL(blob) { const url="blob:"+blobs.length; blobs.push(blob);return url; }, revokeObjectURL(url) { revoked.push(url); } };
@@ -173,4 +189,30 @@ test("Motion keeps the existing still frame on both viewers, independent of vide
   h.api.renderPhoto(4);
   assert(!featured.video.classList.contains("motion-playing"));
   assert.equal(featured.image.style.display,"none");
+});
+
+
+test("ambient palette follows the first decoded photo, not the original swap or archive", async () => {
+  const h = harness();
+  await until(() => h.api.featured.photoReady);
+  const style = h.elements.get("gallery").style;
+  const warm = style["--ambient-upper"];
+  assert.match(warm, /^rgba\(72,38,14,/);
+  h.api.renderPhoto(1);
+  await until(() => h.api.featured.photoReady);
+  const cool = style["--ambient-upper"];
+  assert.notEqual(cool, warm);
+  assert.match(cool, /^rgba\(14,32,72,/);
+  h.api.openLightbox(2);
+  await until(() => h.api.lightbox.photoReady);
+  assert.equal(style["--ambient-upper"], cool);
+  h.api.closeLightbox();
+  h.api.renderPhoto(4);
+  assert.equal(style["--ambient-upper"], "rgba(58,49,39,.62)");
+  assert(!h.network.some(url => /ambient|palette/.test(url)));
+});
+test("blocked canvas keeps the neutral background and does not interrupt photo loading", async () => {
+  const h = harness({ blockedCanvas: true });
+  await until(() => h.api.featured.photoReady);
+  assert.equal(h.elements.get("gallery").style["--ambient-upper"], "rgba(58,49,39,.62)");
 });
