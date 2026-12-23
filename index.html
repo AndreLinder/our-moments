@@ -7,15 +7,22 @@
   <meta name="description" content="Наш фотоальбом">
   <meta name="robots" content="noindex">
   <title>Наш альбом</title>
+  <style>
+    /* Critical cover styles: keep the gallery invisible before external CSS/JS arrives. */
+    html, body { margin: 0; background: #090909; color: #f2f0eb; }
+    body.album-locked { overflow: hidden; overscroll-behavior: none; }
+    body.album-locked #gallery, body.album-locked #archive, body.album-locked #lightbox { visibility: hidden; }
+    #intro { position: fixed; inset: 0; z-index: 30; background: #090909; }
+  </style>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Playfair+Display:wght@400;500&display=swap&subset=cyrillic" rel="stylesheet">
   <link rel="preload" as="image" media="(min-width: 701px)" href="https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=2200&q=85">
   <link rel="preload" as="image" media="(max-width: 700px)" href="https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=1000&q=85">
   <link rel="preload" as="fetch" href="/api/photos" crossorigin="anonymous">
-  <link rel="stylesheet" href="style.css?v=cloudflare-dissolve-1">
+  <link rel="stylesheet" href="style.css?v=cloudflare-cover-cue-1">
 </head>
-<body>
+<body class="album-locked">
   <div class="noise" aria-hidden="true"></div>
   <header class="topbar">
     <a class="wordmark" href="#intro" aria-label="На главную">К<span>/</span>А</a>
@@ -27,7 +34,7 @@
       <div class="intro-content">
         <h1>Наши<br><em>воспоминания.</em></h1>
       </div>
-      <div class="intro-footer"><span>2026 — ∞</span><span class="swipe-prompt"><span class="swipe-track"><span class="swipe-contact" aria-hidden="true"><span></span></span><span class="swipe-trail"></span></span><span>СВАЙПНИТЕ, ЧТОБЫ ОТКРЫТЬ</span></span></div>
+      <div class="intro-footer"><span>2026 — ∞</span><span class="swipe-prompt" role="img" aria-label="Смахните влево, чтобы открыть альбом"><span class="swipe-chevron"></span><span class="swipe-chevron"></span><span class="swipe-chevron"></span></span></div>
     </section>
     <section class="gallery-section" id="gallery">
       <div class="gallery-wordmark wordmark" aria-label="К/А">К<span>/</span>А</div>
