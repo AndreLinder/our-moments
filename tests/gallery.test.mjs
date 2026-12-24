@@ -13,8 +13,8 @@ const manifest = [
 ];
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function until(predicate) { for (let i=0;i<100;i++){ if (predicate()) return; await delay(5); } throw new Error("Timed out"); }
-function harness({ blockedCanvas = false, reducedMotion = true, supportsMask = true } = {}) {
-  const network = [], blobs = [], revoked = [], animations = [];
+function harness({ blockedCanvas = false } = {}) {
+  const network = [], blobs = [], revoked = [];
   class Element {
     constructor(tag = "div", id = "") {
       this.tagName = tag.toUpperCase(); this.id = id; this.style = { setProperty(name, value) { this[name] = value; } }; this.dataset = {};
@@ -45,25 +45,7 @@ function harness({ blockedCanvas = false, reducedMotion = true, supportsMask = t
         setTimeout(() => { if (this.src === value) this.onload?.(); }, 2);
       }
     }
-    getBoundingClientRect() {
-      return { left: 0, bottom: this.clientHeight, width: this.clientWidth, height: this.clientHeight };
-    }
-    append(child) { return this.appendChild(child); }
-    remove() { this.removed = true; }
-    animate(frames, options) {
-      let resolve, reject;
-      const finished = new Promise((ok, fail) => { resolve = ok; reject = fail; });
-      const animation = {
-        frames, options, finished, progress: 0, cancelled: false,
-        effect: { getComputedTiming: () => ({ progress: animation.progress }) },
-        finish() { animation.progress = 1; resolve(); },
-        cancel() { animation.cancelled = true; reject(new Error("cancelled")); }
-      };
-      // The outgoing animation is cancelled without reading its promise.
-      finished.catch(() => {});
-      animations.push(animation);
-      return animation;
-    }
+    getBoundingClientRect() { return { left: 0, bottom: 100, width: 100 }; }
     scrollIntoView() {}
     load() {}
     pause() { this.paused = true; this.emit("pause"); }
@@ -102,10 +84,9 @@ function harness({ blockedCanvas = false, reducedMotion = true, supportsMask = t
   class Observer { constructor(callback) { this.callback=callback; } observe() {} unobserve() {} }
   const fakeUrl = { createObjectURL(blob) { const url="blob:"+blobs.length; blobs.push(blob);return url; }, revokeObjectURL(url) { revoked.push(url); } };
   const ctx=vm.createContext({
-    document, window: { ResizeObserver: Observer, IntersectionObserver: Observer, matchMedia: () => ({ matches: reducedMotion }), CSS: { supports: () => supportsMask } }, ResizeObserver: Observer, IntersectionObserver: Observer,
+    document, window: { ResizeObserver: Observer, IntersectionObserver: Observer, matchMedia: () => ({ matches: true }) }, ResizeObserver: Observer, IntersectionObserver: Observer,
     Image: class extends Element { constructor(){super("img");} },
     URL:fakeUrl, Intl, AbortController, DOMException, Blob, console, setTimeout, clearTimeout,
-    getComputedStyle: () => ({ opacity: "1", border: "4px solid white", borderRadius: "14px" }),
     fetch: async (url,{signal}={}) => {
       if(url==="/api/cover") return {ok:true,json:async()=>null};
       if(url==="/api/photos") return {ok:true,json:async()=>structuredClone(manifest)};
@@ -119,7 +100,7 @@ function harness({ blockedCanvas = false, reducedMotion = true, supportsMask = t
     }
   });
   vm.runInContext(source + "\n globalThis.testAPI = { parseDate, captureDate, renderPhoto, openLightbox, closeLightbox, openAlbum, featured, lightbox, get archiveOrder(){return archiveOrder}, get current(){return current} };",ctx);
-  return {api:ctx.testAPI, elements,network,blobs,revoked,animations};
+  return {api:ctx.testAPI, elements,network,blobs,revoked};
 }
 test("initial cover loads only current still; background Motion starts on opening and click shares fetch", async () => {
   const h=harness(); await until(()=>h.api.featured.photoReady);
@@ -234,54 +215,4 @@ test("blocked canvas keeps the neutral background and does not interrupt photo l
   const h = harness({ blockedCanvas: true });
   await until(() => h.api.featured.photoReady);
   assert.equal(h.elements.get("gallery").style["--ambient-upper"], "rgba(58,49,39,.62)");
-});
-
-
-test("wave reveal keeps portrait and landscape frames independent and cleans up on both viewers", async () => {
-  const h = harness({ reducedMotion: false });
-  await until(() => h.api.featured.photoReady);
-  const viewer = h.api.featured;
-  viewer.image.clientWidth = 240; viewer.image.clientHeight = 400;
-  h.api.renderPhoto(1);
-  viewer.image.clientWidth = 360; viewer.image.clientHeight = 240;
-  await until(() => viewer.fade);
-  assert.equal(viewer.snapshot.style.width, "240px");
-  assert.equal(viewer.snapshot.style.height, "400px");
-  assert.equal(viewer.image.clientWidth, 360);
-  assert.equal(viewer.image.clientHeight, 240);
-  assert(viewer.image.parentElement.classList.contains("photo-wave-reveal"));
-  assert.equal(viewer.fade.frames[0].maskPosition, "0% 50%");
-  assert.equal(viewer.fade.frames.at(-1).maskPosition, "100% 50%");
-  const previous = viewer.snapshot, first = viewer.fade;
-  h.api.renderPhoto(0); // reverse direction before the incoming wave finishes
-  assert(first.cancelled);
-  assert.equal(viewer.snapshot, previous);
-  await until(() => viewer.fade);
-  assert(viewer.image.parentElement.classList.contains("photo-wave-backward"));
-  assert.equal(viewer.fade.frames[0].maskPosition, "100% 50%");
-  assert.equal(viewer.fade.frames.at(-1).maskPosition, "0% 50%");
-  viewer.fade.finish();
-  await until(() => !viewer.snapshot);
-  assert(!viewer.image.parentElement.classList.contains("photo-wave-reveal"));
-  assert(!viewer.image.parentElement.classList.contains("photo-wave-backward"));
-  h.api.openLightbox(1);
-  await until(() => h.api.lightbox.photoReady);
-  h.api.openLightbox(0);
-  await until(() => h.api.lightbox.fade);
-  assert(h.api.lightbox.image.parentElement.classList.contains("photo-wave-reveal"));
-  assert(h.api.lightbox.image.parentElement.classList.contains("photo-wave-backward"));
-  h.api.closeLightbox();
-  assert.equal(h.api.lightbox.snapshot, null);
-  assert(!h.api.lightbox.image.parentElement.classList.contains("photo-wave-reveal"));
-});
-test("unsupported CSS mask falls back to the existing opacity dissolve", async () => {
-  const h = harness({ reducedMotion: false, supportsMask: false });
-  await until(() => h.api.featured.photoReady);
-  h.api.renderPhoto(1);
-  await until(() => h.api.featured.fade);
-  assert(!h.api.featured.image.parentElement.classList.contains("photo-wave-reveal"));
-  assert.equal(h.api.featured.fade.frames[0].opacity, 0);
-  assert.equal(h.api.featured.fade.frames[0].maskPosition, undefined);
-  h.api.featured.fade.finish();
-  await until(() => !h.api.featured.snapshot);
 });

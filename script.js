@@ -236,11 +236,7 @@ class Viewer {
   captureFrame() {
     const image = this.image;
     if (!this.framePainted || !image.naturalWidth || !image.clientWidth) return;
-    if (this.snapshot && this.fade) {
-      // During an early reveal the previous frame is still dominant.
-      const progress = this.fade.effect?.getComputedTiming()?.progress;
-      if ((progress ?? Number(getComputedStyle(image).opacity)) < .55) return;
-    }
+    if (this.snapshot && this.fade && Number(getComputedStyle(image).opacity) < .5) return;
     const rect = image.getBoundingClientRect();
     const style = getComputedStyle(image);
     const scale = Math.min(window.devicePixelRatio || 1, 2);
@@ -271,7 +267,7 @@ class Viewer {
     this.fade?.cancel();
     this.snapshotFade?.cancel();
     this.fade = this.snapshotFade = null;
-    this.image.parentElement.classList.remove("photo-fading", "photo-wave-reveal", "photo-wave-backward");
+    this.image.parentElement.classList.remove("photo-fading");
     this.setAwaiting(false);
     if (!keepSnapshot) {
       this.snapshot?.remove();
@@ -289,31 +285,12 @@ class Viewer {
     }
     const panel = this.image.parentElement;
     panel.classList.add("photo-fading");
-    const wave = window.CSS?.supports("mask-image", "linear-gradient(black, transparent)") &&
-      window.CSS.supports("mask-position", "100% 50%");
-    const backward = this.direction < 0;
-    if (wave) {
-      panel.classList.add("photo-wave-reveal");
-      if (backward) panel.classList.add("photo-wave-backward");
-    }
-    const options = { duration: wave ? 660 : 420, easing: "cubic-bezier(.30,.15,.25,1)", fill: "both" };
-    try {
-      // Slide a feathered alpha wave across the incoming image itself.
-      // The old image keeps its dimensions; neither image is translated.
-      this.fade = this.image.animate(wave ? [
-        { opacity: 1, maskPosition: backward ? "100% 50%" : "0% 50%" },
-        { opacity: 1, maskPosition: backward ? "0% 50%" : "100% 50%" }
-      ] : [{ opacity: 0 }, { opacity: 1 }], options);
-      this.snapshotFade = this.snapshot.animate([
-        { opacity: 1, offset: 0 }, { opacity: 1, offset: wave ? .38 : .24 },
-        { opacity: 0, offset: 1 }
-      ], options);
-    } catch {
-      // An unsupported animation must never leave the photo masked.
-      this.clearTransition();
-      return;
-    }
-    const fade = this.fade;
+    const options = { duration: 420, easing: "cubic-bezier(.22,.61,.36,1)", fill: "both" };
+    const fade = this.image.animate([{ opacity: 0 }, { opacity: 1 }], options);
+    this.fade = fade;
+    this.snapshotFade = this.snapshot.animate([
+      { opacity: 1, offset: 0 }, { opacity: 1, offset: .24 }, { opacity: 0, offset: 1 }
+    ], options);
     fade.finished.then(() => {
       if (this.fade === fade) this.clearTransition();
     }).catch(() => {});
@@ -348,11 +325,10 @@ class Viewer {
     this.video.style.display = "none";
   }
 
-  render(photo, afterPaint = () => {}, direction = 1) {
+  render(photo, afterPaint = () => {}) {
     const transition = !isVideo(photo) && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (transition) this.captureFrame();
     this.reset(transition);
-    this.direction = direction < 0 ? -1 : 1;
     this.photo = photo;
     const generation = this.generation;
     const date = formatDate(photo);
@@ -591,17 +567,15 @@ function warmNext(order, position, viewer, generation) {
 
 function renderPhoto(index) {
   if (!photos.length) return;
-  const direction = index < current ? -1 : 1;
   thumbs[current]?.classList.remove("active");
   current = wrapIndex(index, photos.length);
   thumbs[current]?.classList.add("active");
   $("currentNumber").textContent = pad(current + 1);
-  featured.render(photos[current], () => warmNext(galleryOrder, current, featured, featured.generation), direction);
+  featured.render(photos[current], () => warmNext(galleryOrder, current, featured, featured.generation));
 }
 
 function openLightbox(position) {
   if (!archiveOrder.length) return;
-  const direction = position < archivePosition ? -1 : 1;
   archivePosition = wrapIndex(position, archiveOrder.length);
   featured.suspendMotion();
   $("lightbox").classList.add("open");
@@ -609,7 +583,7 @@ function openLightbox(position) {
   document.body.style.overflow = "hidden";
   // The archive uses its own order, independent of the gallery/filmstrip.
   lightbox.render(photos[archiveOrder[archivePosition]], () =>
-    warmNext(archiveOrder, archivePosition, lightbox, lightbox.generation), direction);
+    warmNext(archiveOrder, archivePosition, lightbox, lightbox.generation));
 }
 function closeLightbox() {
   lightbox.reset();
