@@ -236,7 +236,11 @@ class Viewer {
   captureFrame() {
     const image = this.image;
     if (!this.framePainted || !image.naturalWidth || !image.clientWidth) return;
-    if (this.snapshot && this.fade && Number(getComputedStyle(image).opacity) < .5) return;
+    if (this.snapshot && this.fade) {
+      // During an early reveal the previous frame is still dominant.
+      const progress = this.fade.effect?.getComputedTiming()?.progress;
+      if ((progress ?? Number(getComputedStyle(image).opacity)) < .55) return;
+    }
     const rect = image.getBoundingClientRect();
     const style = getComputedStyle(image);
     const scale = Math.min(window.devicePixelRatio || 1, 2);
@@ -267,7 +271,7 @@ class Viewer {
     this.fade?.cancel();
     this.snapshotFade?.cancel();
     this.fade = this.snapshotFade = null;
-    this.image.parentElement.classList.remove("photo-fading");
+    this.image.parentElement.classList.remove("photo-fading", "photo-mask-reveal");
     this.setAwaiting(false);
     if (!keepSnapshot) {
       this.snapshot?.remove();
@@ -285,12 +289,28 @@ class Viewer {
     }
     const panel = this.image.parentElement;
     panel.classList.add("photo-fading");
-    const options = { duration: 420, easing: "cubic-bezier(.22,.61,.36,1)", fill: "both" };
-    const fade = this.image.animate([{ opacity: 0 }, { opacity: 1 }], options);
-    this.fade = fade;
-    this.snapshotFade = this.snapshot.animate([
-      { opacity: 1, offset: 0 }, { opacity: 1, offset: .24 }, { opacity: 0, offset: 1 }
-    ], options);
+    const radial = window.CSS?.supports("mask-image", "radial-gradient(black, transparent)") &&
+      window.CSS.supports("mask-size", "235% 235%");
+    if (radial) panel.classList.add("photo-mask-reveal");
+    const options = { duration: radial ? 620 : 420, easing: "cubic-bezier(.30,.15,.25,1)", fill: "both" };
+    try {
+      // Each frame retains its own fitted dimensions. Only the incoming
+      // image's alpha mask expands, so there is no crop, zoom or stretching.
+      this.fade = this.image.animate(radial ? [
+        { opacity: 0, maskSize: "0% 0%", offset: 0 },
+        { opacity: 1, maskSize: "52% 52%", offset: .23 },
+        { opacity: 1, maskSize: "235% 235%", offset: 1 }
+      ] : [{ opacity: 0 }, { opacity: 1 }], options);
+      this.snapshotFade = this.snapshot.animate([
+        { opacity: 1, offset: 0 }, { opacity: 1, offset: radial ? .32 : .24 },
+        { opacity: 0, offset: 1 }
+      ], options);
+    } catch {
+      // An unsupported animation must never leave the photo masked.
+      this.clearTransition();
+      return;
+    }
+    const fade = this.fade;
     fade.finished.then(() => {
       if (this.fade === fade) this.clearTransition();
     }).catch(() => {});

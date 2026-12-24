@@ -257,6 +257,24 @@ h1, h2 { font-weight: 400; letter-spacing: -.055em; }
 #lightboxMedia.photo-fading > #lightboxImage { z-index: 2; }
 #featuredImageWrap.photo-fading > .image-meta { z-index: 3; }
 
+/* Feathered radial reveal: clipped to the actual incoming image, not the
+   reserved portrait-sized viewer area. No GPU library or extra assets. */
+#featuredImageWrap.photo-mask-reveal > #featuredImage,
+#lightboxMedia.photo-mask-reveal > #lightboxImage {
+  mask-image: radial-gradient(ellipse closest-side, #000 62%, transparent 100%);
+  mask-size: 235% 235%;
+  mask-position: center;
+  mask-repeat: no-repeat;
+}
+#featuredImageWrap.photo-mask-reveal > .image-meta {
+  animation: photoDateReveal 620ms ease both;
+}
+@keyframes photoDateReveal {
+  0%, 62% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+
 @media (max-width: 700px) and (orientation: landscape) {
   .intro { padding: 48px 7vw 52px; }
   .intro-content { width: 100%; grid-template-columns: minmax(0, 1fr) auto; gap: 20px; align-items: center; }
