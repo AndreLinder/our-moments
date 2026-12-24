@@ -237,7 +237,7 @@ test("blocked canvas keeps the neutral background and does not interrupt photo l
 });
 
 
-test("radial reveal keeps portrait and landscape frames independent and cleans up on both viewers", async () => {
+test("wave reveal keeps portrait and landscape frames independent and cleans up on both viewers", async () => {
   const h = harness({ reducedMotion: false });
   await until(() => h.api.featured.photoReady);
   const viewer = h.api.featured;
@@ -249,34 +249,39 @@ test("radial reveal keeps portrait and landscape frames independent and cleans u
   assert.equal(viewer.snapshot.style.height, "400px");
   assert.equal(viewer.image.clientWidth, 360);
   assert.equal(viewer.image.clientHeight, 240);
-  assert(viewer.image.parentElement.classList.contains("photo-mask-reveal"));
-  assert.equal(viewer.fade.frames[0].maskSize, "0% 0%");
-  assert.equal(viewer.fade.frames.at(-1).maskSize, "235% 235%");
+  assert(viewer.image.parentElement.classList.contains("photo-wave-reveal"));
+  assert.equal(viewer.fade.frames[0].maskPosition, "0% 50%");
+  assert.equal(viewer.fade.frames.at(-1).maskPosition, "100% 50%");
   const previous = viewer.snapshot, first = viewer.fade;
-  h.api.renderPhoto(2); // rapid navigation before the incoming mask expands
+  h.api.renderPhoto(0); // reverse direction before the incoming wave finishes
   assert(first.cancelled);
   assert.equal(viewer.snapshot, previous);
   await until(() => viewer.fade);
+  assert(viewer.image.parentElement.classList.contains("photo-wave-backward"));
+  assert.equal(viewer.fade.frames[0].maskPosition, "100% 50%");
+  assert.equal(viewer.fade.frames.at(-1).maskPosition, "0% 50%");
   viewer.fade.finish();
   await until(() => !viewer.snapshot);
-  assert(!viewer.image.parentElement.classList.contains("photo-mask-reveal"));
-  h.api.openLightbox(0);
-  await until(() => h.api.lightbox.photoReady);
+  assert(!viewer.image.parentElement.classList.contains("photo-wave-reveal"));
+  assert(!viewer.image.parentElement.classList.contains("photo-wave-backward"));
   h.api.openLightbox(1);
+  await until(() => h.api.lightbox.photoReady);
+  h.api.openLightbox(0);
   await until(() => h.api.lightbox.fade);
-  assert(h.api.lightbox.image.parentElement.classList.contains("photo-mask-reveal"));
+  assert(h.api.lightbox.image.parentElement.classList.contains("photo-wave-reveal"));
+  assert(h.api.lightbox.image.parentElement.classList.contains("photo-wave-backward"));
   h.api.closeLightbox();
   assert.equal(h.api.lightbox.snapshot, null);
-  assert(!h.api.lightbox.image.parentElement.classList.contains("photo-mask-reveal"));
+  assert(!h.api.lightbox.image.parentElement.classList.contains("photo-wave-reveal"));
 });
 test("unsupported CSS mask falls back to the existing opacity dissolve", async () => {
   const h = harness({ reducedMotion: false, supportsMask: false });
   await until(() => h.api.featured.photoReady);
   h.api.renderPhoto(1);
   await until(() => h.api.featured.fade);
-  assert(!h.api.featured.image.parentElement.classList.contains("photo-mask-reveal"));
+  assert(!h.api.featured.image.parentElement.classList.contains("photo-wave-reveal"));
   assert.equal(h.api.featured.fade.frames[0].opacity, 0);
-  assert.equal(h.api.featured.fade.frames[0].maskSize, undefined);
+  assert.equal(h.api.featured.fade.frames[0].maskPosition, undefined);
   h.api.featured.fade.finish();
   await until(() => !h.api.featured.snapshot);
 });

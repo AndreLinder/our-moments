@@ -271,7 +271,7 @@ class Viewer {
     this.fade?.cancel();
     this.snapshotFade?.cancel();
     this.fade = this.snapshotFade = null;
-    this.image.parentElement.classList.remove("photo-fading", "photo-mask-reveal");
+    this.image.parentElement.classList.remove("photo-fading", "photo-wave-reveal", "photo-wave-backward");
     this.setAwaiting(false);
     if (!keepSnapshot) {
       this.snapshot?.remove();
@@ -289,20 +289,23 @@ class Viewer {
     }
     const panel = this.image.parentElement;
     panel.classList.add("photo-fading");
-    const radial = window.CSS?.supports("mask-image", "radial-gradient(black, transparent)") &&
-      window.CSS.supports("mask-size", "235% 235%");
-    if (radial) panel.classList.add("photo-mask-reveal");
-    const options = { duration: radial ? 620 : 420, easing: "cubic-bezier(.30,.15,.25,1)", fill: "both" };
+    const wave = window.CSS?.supports("mask-image", "linear-gradient(black, transparent)") &&
+      window.CSS.supports("mask-position", "100% 50%");
+    const backward = this.direction < 0;
+    if (wave) {
+      panel.classList.add("photo-wave-reveal");
+      if (backward) panel.classList.add("photo-wave-backward");
+    }
+    const options = { duration: wave ? 660 : 420, easing: "cubic-bezier(.30,.15,.25,1)", fill: "both" };
     try {
-      // Each frame retains its own fitted dimensions. Only the incoming
-      // image's alpha mask expands, so there is no crop, zoom or stretching.
-      this.fade = this.image.animate(radial ? [
-        { opacity: 0, maskSize: "0% 0%", offset: 0 },
-        { opacity: 1, maskSize: "52% 52%", offset: .23 },
-        { opacity: 1, maskSize: "235% 235%", offset: 1 }
+      // Slide a feathered alpha wave across the incoming image itself.
+      // The old image keeps its dimensions; neither image is translated.
+      this.fade = this.image.animate(wave ? [
+        { opacity: 1, maskPosition: backward ? "100% 50%" : "0% 50%" },
+        { opacity: 1, maskPosition: backward ? "0% 50%" : "100% 50%" }
       ] : [{ opacity: 0 }, { opacity: 1 }], options);
       this.snapshotFade = this.snapshot.animate([
-        { opacity: 1, offset: 0 }, { opacity: 1, offset: radial ? .32 : .24 },
+        { opacity: 1, offset: 0 }, { opacity: 1, offset: wave ? .38 : .24 },
         { opacity: 0, offset: 1 }
       ], options);
     } catch {
@@ -345,10 +348,11 @@ class Viewer {
     this.video.style.display = "none";
   }
 
-  render(photo, afterPaint = () => {}) {
+  render(photo, afterPaint = () => {}, direction = 1) {
     const transition = !isVideo(photo) && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (transition) this.captureFrame();
     this.reset(transition);
+    this.direction = direction < 0 ? -1 : 1;
     this.photo = photo;
     const generation = this.generation;
     const date = formatDate(photo);
@@ -587,15 +591,17 @@ function warmNext(order, position, viewer, generation) {
 
 function renderPhoto(index) {
   if (!photos.length) return;
+  const direction = index < current ? -1 : 1;
   thumbs[current]?.classList.remove("active");
   current = wrapIndex(index, photos.length);
   thumbs[current]?.classList.add("active");
   $("currentNumber").textContent = pad(current + 1);
-  featured.render(photos[current], () => warmNext(galleryOrder, current, featured, featured.generation));
+  featured.render(photos[current], () => warmNext(galleryOrder, current, featured, featured.generation), direction);
 }
 
 function openLightbox(position) {
   if (!archiveOrder.length) return;
+  const direction = position < archivePosition ? -1 : 1;
   archivePosition = wrapIndex(position, archiveOrder.length);
   featured.suspendMotion();
   $("lightbox").classList.add("open");
@@ -603,7 +609,7 @@ function openLightbox(position) {
   document.body.style.overflow = "hidden";
   // The archive uses its own order, independent of the gallery/filmstrip.
   lightbox.render(photos[archiveOrder[archivePosition]], () =>
-    warmNext(archiveOrder, archivePosition, lightbox, lightbox.generation));
+    warmNext(archiveOrder, archivePosition, lightbox, lightbox.generation), direction);
 }
 function closeLightbox() {
   lightbox.reset();

@@ -257,17 +257,23 @@ h1, h2 { font-weight: 400; letter-spacing: -.055em; }
 #lightboxMedia.photo-fading > #lightboxImage { z-index: 2; }
 #featuredImageWrap.photo-fading > .image-meta { z-index: 3; }
 
-/* Feathered radial reveal: clipped to the actual incoming image, not the
-   reserved portrait-sized viewer area. No GPU library or extra assets. */
-#featuredImageWrap.photo-mask-reveal > #featuredImage,
-#lightboxMedia.photo-mask-reveal > #lightboxImage {
-  mask-image: radial-gradient(ellipse closest-side, #000 62%, transparent 100%);
-  mask-size: 235% 235%;
-  mask-position: center;
+/* Feathered wave reveal: the mask spans three image widths; its curved edge
+   moves through the actual frame, leaving both photo geometry and border intact. */
+#featuredImageWrap.photo-wave-reveal > #featuredImage,
+#lightboxMedia.photo-wave-reveal > #lightboxImage {
+  mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20300%20100%22%20preserveAspectRatio%3D%22none%22%3E%3Cdefs%3E%3Cfilter%20id%3D%22f%22%20filterUnits%3D%22userSpaceOnUse%22%20x%3D%22-60%22%20y%3D%22-60%22%20width%3D%22420%22%20height%3D%22220%22%3E%3CfeGaussianBlur%20stdDeviation%3D%224%200.8%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%3E%3Cpath%20d%3D%22M150%20-35%20C150%20-20%20134%20-8%20134%208%20S166%2032%20166%2050%20S134%2068%20134%2086%20S166%20112%20166%20135%20L350%20135%20L350%20-35%20Z%22%20fill%3D%22black%22%20filter%3D%22url%28%23f%29%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  mask-size: 300% 100%;
+  mask-position: 100% 50%;
+  mask-mode: alpha;
   mask-repeat: no-repeat;
 }
-#featuredImageWrap.photo-mask-reveal > .image-meta {
-  animation: photoDateReveal 620ms ease both;
+#featuredImageWrap.photo-wave-reveal.photo-wave-backward > #featuredImage,
+#lightboxMedia.photo-wave-reveal.photo-wave-backward > #lightboxImage {
+  mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20300%20100%22%20preserveAspectRatio%3D%22none%22%3E%3Cdefs%3E%3Cfilter%20id%3D%22f%22%20filterUnits%3D%22userSpaceOnUse%22%20x%3D%22-60%22%20y%3D%22-60%22%20width%3D%22420%22%20height%3D%22220%22%3E%3CfeGaussianBlur%20stdDeviation%3D%224%200.8%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cg%20transform%3D%22translate%28300%200%29%20scale%28-1%201%29%22%3E%3Cpath%20d%3D%22M150%20-35%20C150%20-20%20134%20-8%20134%208%20S166%2032%20166%2050%20S134%2068%20134%2086%20S166%20112%20166%20135%20L350%20135%20L350%20-35%20Z%22%20fill%3D%22black%22%20filter%3D%22url%28%23f%29%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  mask-position: 0% 50%;
+}
+#featuredImageWrap.photo-wave-reveal > .image-meta {
+  animation: photoDateReveal 660ms ease both;
 }
 @keyframes photoDateReveal {
   0%, 62% { opacity: 0; }
