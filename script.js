@@ -565,11 +565,29 @@ function warmNext(order, position, viewer, generation) {
   else setTimeout(warm, 0);
 }
 
+// Scroll only the filmstrip, not the document or any ancestor container.
+function centerActiveThumbnail() {
+  const row = $("thumbnailRow");
+  const button = thumbs[current];
+  if (!albumOpened || !button || !row.clientWidth || row.scrollWidth <= row.clientWidth) return;
+  const rowRect = row.getBoundingClientRect();
+  const thumbRect = button.getBoundingClientRect();
+  const target = row.scrollLeft + thumbRect.left - rowRect.left - row.clientLeft
+    + thumbRect.width / 2 - row.clientWidth / 2;
+  const left = Math.max(0, Math.min(row.scrollWidth - row.clientWidth, target));
+  if (Math.abs(left - row.scrollLeft) < 1) return;
+  row.scrollTo({
+    left,
+    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"
+  });
+}
+
 function renderPhoto(index) {
   if (!photos.length) return;
   thumbs[current]?.classList.remove("active");
   current = wrapIndex(index, photos.length);
   thumbs[current]?.classList.add("active");
+  centerActiveThumbnail();
   $("currentNumber").textContent = pad(current + 1);
   featured.render(photos[current], () => warmNext(galleryOrder, current, featured, featured.generation));
 }
@@ -654,7 +672,10 @@ function renderCollections() {
   $("thumbnailRow").replaceChildren(filmstrip);
   $("photoGrid").replaceChildren(archive);
   $("archiveCount").textContent = photos.length ? photos.length + " ФОТО" : "";
-  if (albumOpened) startThumbnailObservers();
+  if (albumOpened) {
+    startThumbnailObservers();
+    centerActiveThumbnail();
+  }
 }
 
 async function loadCover() {
@@ -720,6 +741,7 @@ function openAlbum() {
     cover.classList.add("is-opened");
     $("gallery").scrollIntoView({ behavior: "auto", block: "start" });
     startThumbnailObservers();
+    centerActiveThumbnail();
     featured.prefetchMotion();
     warmNext(galleryOrder, current, featured, featured.generation);
   };

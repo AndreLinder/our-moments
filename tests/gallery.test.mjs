@@ -27,6 +27,7 @@ function harness({ blockedCanvas = false } = {}) {
       };
       this.paused = true; this.ended = false;
       this.clientWidth = 300; this.clientHeight = 400; this.offsetLeft = 10; this.offsetTop = 20;
+      this.scrollLeft = 0; this.scrollWidth = this.clientWidth;
       this.clientLeft = this.clientTop = 4; this.naturalWidth = tag === "img" ? 600 : 0;
     }
     get firstElementChild() { return this.children[0]; }
@@ -47,6 +48,7 @@ function harness({ blockedCanvas = false } = {}) {
     }
     getBoundingClientRect() { return { left: 0, bottom: 100, width: 100 }; }
     scrollIntoView() {}
+    scrollTo(options) { this.scrollLeft = options.left; this.lastScroll = options; }
     load() {}
     pause() { this.paused = true; this.emit("pause"); }
     async play() { assert(this.src.startsWith("blob:") || this.src === "video"); this.paused = false; this.emit("playing"); }
@@ -215,4 +217,31 @@ test("blocked canvas keeps the neutral background and does not interrupt photo l
   const h = harness({ blockedCanvas: true });
   await until(() => h.api.featured.photoReady);
   assert.equal(h.elements.get("gallery").style["--ambient-upper"], "rgba(58,49,39,.62)");
+});
+
+
+test("filmstrip follows the active photo horizontally, clamped at both ends", async () => {
+  const h = harness();
+  await until(() => h.api.featured.photoReady);
+  const row = h.elements.get("thumbnailRow");
+  row.clientLeft = 0;
+  row.clientWidth = 200;
+  row.scrollWidth = 450;
+  row.getBoundingClientRect = () => ({ left: 30, width: 200 });
+  row.children.forEach((button, index) => {
+    button.getBoundingClientRect = () => ({ left: 30 + index * 92 - row.scrollLeft, width: 82 });
+  });
+  assert.equal(row.lastScroll, undefined); // cover still closed
+  h.api.openAlbum();
+  h.api.renderPhoto(2);
+  assert.equal(row.scrollLeft, 125);
+  assert.equal(row.lastScroll.behavior, "auto"); // reduced-motion preference
+  assert.deepEqual(Object.keys(row.lastScroll).sort(), ["behavior", "left"]);
+  h.api.renderPhoto(4);
+  assert.equal(row.scrollLeft, 250);
+  h.api.renderPhoto(5); // wrap to first photo
+  assert.equal(row.scrollLeft, 0);
+  h.api.renderPhoto(2);
+  h.api.openLightbox(0); // independent archive navigation must not move this row
+  assert.equal(row.scrollLeft, 125);
 });
