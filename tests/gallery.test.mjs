@@ -13,7 +13,7 @@ const manifest = [
 ];
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function until(predicate) { for (let i=0;i<100;i++){ if (predicate()) return; await delay(5); } throw new Error("Timed out"); }
-function harness({ blockedCanvas = false } = {}) {
+function harness({ blockedCanvas = false, items = manifest } = {}) {
   const network = [], blobs = [], revoked = [];
   class Element {
     constructor(tag = "div", id = "") {
@@ -91,7 +91,7 @@ function harness({ blockedCanvas = false } = {}) {
     URL:fakeUrl, Intl, AbortController, DOMException, Blob, console, setTimeout, clearTimeout,
     fetch: async (url,{signal}={}) => {
       if(url==="/api/cover") return {ok:true,json:async()=>null};
-      if(url==="/api/photos") return {ok:true,json:async()=>structuredClone(manifest)};
+      if(url==="/api/photos") return {ok:true,json:async()=>structuredClone(items)};
       network.push(url);
       await new Promise((resolve,reject) => {
         if(signal?.aborted) return reject(new DOMException("Aborted","AbortError"));
@@ -133,9 +133,9 @@ test("strict EXIF and missing date fallback, archive arrows independent of main 
   assert.equal(h.api.parseDate("2026:02:31 09:00:00"),null);
   assert.equal(h.api.captureDate(manifest[2]).getMonth(),10);
   assert.equal(h.api.captureDate(manifest[3]),null);
-  assert.deepEqual(Array.from(h.api.archiveOrder),[1,2,0,3,4]);
-  h.api.openLightbox(0);assert.equal(h.api.lightbox.photo.thumb,"thumb-b");
-  h.api.openLightbox(1);assert.equal(h.api.lightbox.photo.thumb,"thumb-c");
+  assert.deepEqual(Array.from(h.api.archiveOrder),[4,1,2,0,3]);
+  h.api.openLightbox(1);assert.equal(h.api.lightbox.photo.thumb,"thumb-b");
+  h.api.openLightbox(2);assert.equal(h.api.lightbox.photo.thumb,"thumb-c");
   h.api.closeLightbox();
   assert.equal(h.api.current,0); assert.equal(h.api.featured.photo.thumb,"thumb-a");
 });
@@ -179,7 +179,7 @@ test("Motion keeps the existing still frame on both viewers, independent of vide
   await featured.toggle();
   assert(!featured.video.classList.contains("motion-framed"));
   assert.equal(featured.image.style.display,"block");
-  h.api.openLightbox(2); // photo a, which has Motion
+  h.api.openLightbox(3); // photo a, which has Motion
   await until(()=>h.api.lightbox.photoReady);
   const viewer=h.api.lightbox;
   await viewer.toggle();
@@ -251,11 +251,31 @@ test("both video viewers use the existing thumbnail as poster and clear it for s
   const h=harness();await until(()=>h.api.featured.photoReady);
   h.api.renderPhoto(4);
   assert.equal(h.api.featured.video.getAttribute("poster"),manifest[4].preview);
-  h.api.openLightbox(4);
-  assert.equal(h.api.lightbox.video.getAttribute("poster"),manifest[4].preview);
   h.api.openLightbox(0);
+  assert.equal(h.api.lightbox.video.getAttribute("poster"),manifest[4].preview);
+  h.api.openLightbox(1);
   assert.equal(h.api.lightbox.video.getAttribute("poster"),null);
   h.api.closeLightbox();
   h.api.renderPhoto(0);
   assert.equal(h.api.featured.video.getAttribute("poster"),null);
+});
+
+test("mixed photo and video timeline uses one archive month heading and preserves navigation", async () => {
+  const h=harness({items:[manifest[0],manifest[4],manifest[1],manifest[2],manifest[3]]});
+  await until(()=>h.api.featured.photoReady);
+  const row=h.elements.get("thumbnailRow");
+  assert.deepEqual(row.children.map(b=>b.firstElementChild.dataset.src),["thumb-a","thumb-video","thumb-b","thumb-c","thumb-d"]);
+  h.api.renderPhoto(1);
+  assert.equal(h.api.featured.video.getAttribute("poster"),"thumb-video");
+  h.api.renderPhoto(2);
+  assert.equal(h.api.featured.photo.thumb,"thumb-b");
+  const grid=h.elements.get("photoGrid");
+  assert.deepEqual(grid.children.filter(e=>e.tagName==="H3").map(e=>e.textContent),
+    ["декабрь 2026 г.","ноябрь 2026 г.","октябрь 2026 г.","Дата неизвестна"]);
+  assert.deepEqual(grid.children.filter(e=>e.tagName==="BUTTON").map(b=>b.firstElementChild.dataset.src),
+    ["thumb-video","thumb-b","thumb-c","thumb-a","thumb-d"]);
+  h.api.openLightbox(0);
+  assert.equal(h.api.lightbox.video.getAttribute("poster"),"thumb-video");
+  h.api.openLightbox(1);
+  assert.equal(h.api.lightbox.photo.thumb,"thumb-b");
 });

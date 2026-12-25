@@ -13,7 +13,7 @@ const source = {
     mediaFile("without-date.jpg", null),
     mediaFile("hidden.txt", "2026-12-23T12:00:00Z"),
   ],
-  "/our-moments/videos": [mediaFile("vid.mp4", "2026-12-21T12:00:00Z")],
+  "/our-moments/videos": [mediaFile("vid.mp4", "2026-12-21T12:00:00Z"), mediaFile("same-day.mp4", "2026-12-10T09:00:00Z")],
   "/our-moments/live": [mediaFile("b.mp4", "2026-12-10T12:00:00Z")],
 };
 let upstream;
@@ -40,14 +40,18 @@ test("manifest: ordering, XL preview, paired Motion, date only, short edge cache
   assert.equal(response.status, 200);
   assert.match(response.headers.get("Cache-Control"), /s-maxage=15/);
   const items = await response.json();
-  assert.equal(items.length, 4);
-  assert.equal(items[0].date, "2026:11:10 12:00:00");
-  assert.match(items[0].thumb, /size=XL/);
-  assert.match(items[0].motion, /live%2Fb.mp4/);
-  assert.equal(items[0].latitude, undefined);
-  assert.equal(items[0].large, undefined);
-  assert.equal(items[2].added, null);
-  assert.equal(items[3].type, "video");
+  assert.equal(items.length, 5);
+  assert.deepEqual(items.map(item => item.type), ["video", "photo", "video", "photo", "photo"]);
+  assert.match(items[2].src, /same-day.mp4/);
+  assert.equal(items[1].date, "2026:11:10 12:00:00");
+  assert.match(items[1].thumb, /size=XL/);
+  assert.match(items[1].motion, /live%2Fb.mp4/);
+  assert.equal(items[1].latitude, undefined);
+  assert.equal(items[1].large, undefined);
+  assert.equal(items[4].added, null);
+  assert.equal(items[3].type, "photo");
+  assert.equal(items[1].added, "2026-12-10");
+  assert.equal(items[1].addedAt, undefined);
   assert.equal(upstream.length, 3);
 });
 test("thumbnail proxy returns media and never leaks OAuth token", async () => {

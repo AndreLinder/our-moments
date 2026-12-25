@@ -23,10 +23,10 @@ function stem(path) {
   return (dot >= 0 ? name.slice(0, dot) : name).toLocaleLowerCase();
 }
 
-function isoDate(item) {
+function isoAddedAt(item) {
   for (const value of [item.created, item.modified]) {
     const date = new Date(value || "");
-    if (!Number.isNaN(date.getTime())) return date.toISOString().slice(0, 10);
+    if (!Number.isNaN(date.getTime())) return date.toISOString();
   }
   return null;
 }
@@ -142,6 +142,11 @@ async function buildManifest(env) {
   }
 
   const entries = [];
+  function addEntry(entry, item) {
+    const addedAt = isoAddedAt(item);
+    entries.push({ entry: { ...entry, added: addedAt?.slice(0, 10) ?? null },
+      addedAt, path: item._relative_path });
+  }
   for (const item of allFiles.photos) {
     const path = item._relative_path;
     if (!IMAGE_EXTENSIONS.has(extension(path))) continue;
@@ -149,7 +154,6 @@ async function buildManifest(env) {
     const entry = {
       thumb: thumbnailUrl(path, item),
       original: mediaUrl(path, item),
-      added: isoDate(item),
       date: item.exif?.date_time || "",
       type: "photo",
     };
@@ -157,27 +161,26 @@ async function buildManifest(env) {
     if (motionFile) {
       entry.motion = mediaUrl(motionFile._relative_path, motionFile);
     }
-    entries.push(entry);
+    addEntry(entry, item);
   }
 
   for (const item of allFiles.videos) {
     const path = item._relative_path;
     if (!VIDEO_EXTENSIONS.has(extension(path))) continue;
-    entries.push({
+    addEntry({
       src: mediaUrl(path, item),
       preview: thumbnailUrl(path, item),
       type: "video",
-      added: isoDate(item),
       date: item.exif?.date_time || "",
-    });
+    }, item);
   }
 
   entries.sort((a, b) =>
-    (a.type === "video" ? 1 : 0) - (b.type === "video" ? 1 : 0) ||
-    (b.added || "").localeCompare(a.added || "") ||
-    (b.thumb || b.src || "").localeCompare(a.thumb || a.src || "")
+    (b.addedAt || "").localeCompare(a.addedAt || "") ||
+    b.path.split("/").pop().localeCompare(a.path.split("/").pop()) ||
+    b.path.localeCompare(a.path)
   );
-  return entries;
+  return entries.map(({ entry }) => entry);
 }
 
 async function photos(env) {

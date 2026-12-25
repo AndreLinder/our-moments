@@ -641,10 +641,10 @@ function renderCollections() {
     filmstrip.appendChild(button);
   });
   const ordered = photos.map((photo, index) => ({ index, photo, date: captureDate(photo) }))
-    .sort((a, b) => Number(isVideo(a.photo)) - Number(isVideo(b.photo)) ||
+    .sort((a, b) =>
       (b.date?.getTime() ?? -Infinity) - (a.date?.getTime() ?? -Infinity) || a.index - b.index);
   archiveOrder = ordered.map(item => item.index);
-  let previousMonth, videoSection = false;
+  let previousMonth;
   function divider(text) {
     const heading = document.createElement("h3");
     heading.className = "date-divider";
@@ -652,11 +652,6 @@ function renderCollections() {
     archive.appendChild(heading);
   }
   ordered.forEach(({ photo, index, date }, position) => {
-    if (isVideo(photo) && !videoSection) {
-      videoSection = true;
-      previousMonth = undefined;
-      divider("Видео");
-    }
     const monthKey = date ? date.getFullYear() + "-" + date.getMonth() : "unknown";
     if (monthKey !== previousMonth) {
       divider(date ? monthFormatter.format(date) : "Дата неизвестна");
@@ -715,7 +710,7 @@ async function loadPhotos() {
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Не удалось загрузить список файлов");
     if (!Array.isArray(data)) throw new Error("Неверный формат ответа сервера");
-    // Worker already returns newest upload first, with regular videos last.
+    // Worker returns photos and videos together, newest upload first.
     photos = data;
     galleryOrder = photos.map((_, i) => i);
     if (!photos.length) {
