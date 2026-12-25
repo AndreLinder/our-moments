@@ -31,6 +31,14 @@ function captureDate(photo) {
   return parseDate(photo.date) || (photo.added === "1970-01-01" ? null : parseDate(photo.added));
 }
 
+// Both viewers share one chronology. Preserve the server's newest-upload
+// order when capture dates are equal or unknown.
+function chronologicalOrder(items) {
+  return items.map((photo, index) => ({ photo, index, time: captureDate(photo)?.getTime() ?? -Infinity }))
+    .sort((a, b) => b.time - a.time || a.index - b.index)
+    .map(item => item.photo);
+}
+
 function formatDate(photo) {
   const date = captureDate(photo);
   return date ? captureFormatter.format(date) : "";
@@ -603,7 +611,7 @@ function openLightbox(position) {
   $("lightbox").classList.add("open");
   $("lightbox").setAttribute("aria-hidden", "false");
   document.body.style.overflow = "hidden";
-  // The archive uses its own order, independent of the gallery/filmstrip.
+  // Both viewers use the same chronology but keep independent positions.
   lightbox.render(photos[archiveOrder[archivePosition]], () =>
     warmNext(archiveOrder, archivePosition, lightbox, lightbox.generation));
 }
@@ -640,9 +648,7 @@ function renderCollections() {
     thumbs.push(button);
     filmstrip.appendChild(button);
   });
-  const ordered = photos.map((photo, index) => ({ index, photo, date: captureDate(photo) }))
-    .sort((a, b) =>
-      (b.date?.getTime() ?? -Infinity) - (a.date?.getTime() ?? -Infinity) || a.index - b.index);
+  const ordered = photos.map((photo, index) => ({ index, photo, date: captureDate(photo) }));
   archiveOrder = ordered.map(item => item.index);
   let previousMonth;
   function divider(text) {
@@ -710,8 +716,9 @@ async function loadPhotos() {
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Не удалось загрузить список файлов");
     if (!Array.isArray(data)) throw new Error("Неверный формат ответа сервера");
-    // Worker returns photos and videos together, newest upload first.
-    photos = data;
+    // Normalize once before building either viewer, using the same dates as
+    // the displayed labels and month groups.
+    photos = chronologicalOrder(data);
     galleryOrder = photos.map((_, i) => i);
     if (!photos.length) {
       $("photoGrid").textContent = "В папке photos пока нет фотографий.";

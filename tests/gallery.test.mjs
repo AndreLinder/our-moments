@@ -5,11 +5,11 @@ import vm from "node:vm";
 
 const source = await readFile(new URL("../script.js", import.meta.url), "utf8");
 const manifest = [
-  { type: "photo", thumb: "thumb-a", original: "original-a", motion: "motion-a", date: "2026:10:01 12:00:00", added: "2026-12-20" },
+  { type: "photo", thumb: "thumb-a", original: "original-a", motion: "motion-a", date: "2026:12:20 12:00:00", added: "2026-12-20" },
   { type: "photo", thumb: "thumb-b", original: "original-b", motion: "motion-b", date: "2026:12:01 12:00:00", added: "2026-12-10" },
   { type: "photo", thumb: "thumb-c", original: "original-c", date: "2026:02:31 09:00:00", added: "2026-11-10" },
-  { type: "photo", thumb: "thumb-d", original: "original-d", date: "", added: "1970-01-01" },
-  { type: "video", preview: "thumb-video", src: "video", added: "2026-12-15" },
+  { type: "photo", thumb: "thumb-d", original: "original-d", date: "", added: "2026-10-01" },
+  { type: "video", preview: "thumb-video", src: "video", added: "2026-09-15" },
 ];
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function until(predicate) { for (let i=0;i<100;i++){ if (predicate()) return; await delay(5); } throw new Error("Timed out"); }
@@ -101,7 +101,7 @@ function harness({ blockedCanvas = false, items = manifest } = {}) {
       return {ok:true,blob:async()=>new Blob(["file"])};
     }
   });
-  vm.runInContext(source + "\n globalThis.testAPI = { parseDate, captureDate, renderPhoto, openLightbox, closeLightbox, openAlbum, featured, lightbox, get archiveOrder(){return archiveOrder}, get current(){return current} };",ctx);
+  vm.runInContext(source + "\n globalThis.testAPI = { parseDate, captureDate, chronologicalOrder, renderPhoto, openLightbox, closeLightbox, openAlbum, featured, lightbox, get archiveOrder(){return archiveOrder}, get current(){return current} };",ctx);
   return {api:ctx.testAPI, elements,network,blobs,revoked};
 }
 test("initial cover loads only current still; background Motion starts on opening and click shares fetch", async () => {
@@ -128,12 +128,12 @@ test("moving away aborts background requests; stale callbacks cannot start the p
   assert.equal(h.blobs.length,1);
   assert.equal(h.api.featured.video.paused,true);
 });
-test("strict EXIF and missing date fallback, archive arrows independent of main gallery", async () => {
+test("strict EXIF and missing date fallback, shared order with independent viewer positions", async () => {
   const h=harness();await until(()=>h.api.featured.photoReady);
   assert.equal(h.api.parseDate("2026:02:31 09:00:00"),null);
   assert.equal(h.api.captureDate(manifest[2]).getMonth(),10);
-  assert.equal(h.api.captureDate(manifest[3]),null);
-  assert.deepEqual(Array.from(h.api.archiveOrder),[4,1,2,0,3]);
+  assert.equal(h.api.captureDate({date:"",added:"1970-01-01"}),null);
+  assert.deepEqual(Array.from(h.api.archiveOrder),[0,1,2,3,4]);
   h.api.openLightbox(1);assert.equal(h.api.lightbox.photo.thumb,"thumb-b");
   h.api.openLightbox(2);assert.equal(h.api.lightbox.photo.thumb,"thumb-c");
   h.api.closeLightbox();
@@ -179,7 +179,7 @@ test("Motion keeps the existing still frame on both viewers, independent of vide
   await featured.toggle();
   assert(!featured.video.classList.contains("motion-framed"));
   assert.equal(featured.image.style.display,"block");
-  h.api.openLightbox(3); // photo a, which has Motion
+  h.api.openLightbox(0); // photo a, which has Motion
   await until(()=>h.api.lightbox.photoReady);
   const viewer=h.api.lightbox;
   await viewer.toggle();
@@ -251,7 +251,7 @@ test("both video viewers use the existing thumbnail as poster and clear it for s
   const h=harness();await until(()=>h.api.featured.photoReady);
   h.api.renderPhoto(4);
   assert.equal(h.api.featured.video.getAttribute("poster"),manifest[4].preview);
-  h.api.openLightbox(0);
+  h.api.openLightbox(4);
   assert.equal(h.api.lightbox.video.getAttribute("poster"),manifest[4].preview);
   h.api.openLightbox(1);
   assert.equal(h.api.lightbox.video.getAttribute("poster"),null);
@@ -260,22 +260,31 @@ test("both video viewers use the existing thumbnail as poster and clear it for s
   assert.equal(h.api.featured.video.getAttribute("poster"),null);
 });
 
-test("mixed photo and video timeline uses one archive month heading and preserves navigation", async () => {
-  const h=harness({items:[manifest[0],manifest[4],manifest[1],manifest[2],manifest[3]]});
+test("both viewers and filmstrip share capture chronology despite a different upload order", async () => {
+  const unknown={...manifest[3],added:"1970-01-01"};
+  const video={...manifest[4],added:"2026-12-15"};
+  const h=harness({items:[manifest[2],video,manifest[1],unknown,manifest[0]]});
   await until(()=>h.api.featured.photoReady);
+  const expected=["thumb-a","thumb-video","thumb-b","thumb-c","thumb-d"];
   const row=h.elements.get("thumbnailRow");
-  assert.deepEqual(row.children.map(b=>b.firstElementChild.dataset.src),["thumb-a","thumb-video","thumb-b","thumb-c","thumb-d"]);
-  h.api.renderPhoto(1);
-  assert.equal(h.api.featured.video.getAttribute("poster"),"thumb-video");
-  h.api.renderPhoto(2);
-  assert.equal(h.api.featured.photo.thumb,"thumb-b");
+  assert.deepEqual(row.children.map(b=>b.firstElementChild.dataset.src),expected);
+  assert.deepEqual(Array.from(h.api.archiveOrder),[0,1,2,3,4]);
   const grid=h.elements.get("photoGrid");
   assert.deepEqual(grid.children.filter(e=>e.tagName==="H3").map(e=>e.textContent),
-    ["декабрь 2026 г.","ноябрь 2026 г.","октябрь 2026 г.","Дата неизвестна"]);
-  assert.deepEqual(grid.children.filter(e=>e.tagName==="BUTTON").map(b=>b.firstElementChild.dataset.src),
-    ["thumb-video","thumb-b","thumb-c","thumb-a","thumb-d"]);
-  h.api.openLightbox(0);
-  assert.equal(h.api.lightbox.video.getAttribute("poster"),"thumb-video");
-  h.api.openLightbox(1);
-  assert.equal(h.api.lightbox.photo.thumb,"thumb-b");
+    ["декабрь 2026 г.","ноябрь 2026 г.","Дата неизвестна"]);
+  assert.deepEqual(grid.children.filter(e=>e.tagName==="BUTTON").map(b=>b.firstElementChild.dataset.src),expected);
+  for(let position=0;position<expected.length;position++){
+    h.api.renderPhoto(position);
+    h.api.openLightbox(position);
+    assert.equal(h.api.featured.photo.thumb||h.api.featured.photo.preview,expected[position]);
+    assert.equal(h.api.lightbox.photo.thumb||h.api.lightbox.photo.preview,expected[position]);
+    h.api.closeLightbox();
+  }
+});
+test("chronology preserves the original order for equal and unknown dates", async () => {
+  const h=harness();await until(()=>h.api.featured.photoReady);
+  const records=[{name:"unknown-a", added:null},{name:"equal-a",added:"2026-12-10"},
+    {name:"unknown-b",date:"invalid"},{name:"equal-b",date:"2026:12:10 12:00:00"},{name:"newest",added:"2026-12-22"}];
+  assert.deepEqual(Array.from(h.api.chronologicalOrder(records),x=>x.name),
+    ["newest","equal-a","equal-b","unknown-a","unknown-b"]);
 });
