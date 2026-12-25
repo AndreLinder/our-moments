@@ -142,9 +142,10 @@ test("strict EXIF and missing date fallback, archive arrows independent of main 
 test("ordinary video streams directly rather than fetching a Blob", async () => {
   const h=harness();await until(()=>h.api.featured.photoReady);h.api.renderPhoto(4);
   assert.equal(h.api.featured.video.src,"video");
+  assert.equal(h.api.featured.video.getAttribute("poster"),"thumb-video");
   assert.equal(h.api.featured.video.controls,true);
   assert.equal(h.api.featured.video.muted,false);
-  assert.equal(h.api.featured.video.preload,"metadata");
+  assert.equal(h.api.featured.video.preload,"none");
   await h.api.featured.toggle();assert.equal(h.api.featured.video.paused,false);
   assert(!h.network.includes("video"));
 });
@@ -244,4 +245,17 @@ test("filmstrip follows the active photo horizontally, clamped at both ends", as
   h.api.renderPhoto(2);
   h.api.openLightbox(0); // independent archive navigation must not move this row
   assert.equal(row.scrollLeft, 125);
+});
+
+test("both video viewers use the existing thumbnail as poster and clear it for stills", async () => {
+  const h=harness();await until(()=>h.api.featured.photoReady);
+  h.api.renderPhoto(4);
+  assert.equal(h.api.featured.video.getAttribute("poster"),manifest[4].preview);
+  h.api.openLightbox(4);
+  assert.equal(h.api.lightbox.video.getAttribute("poster"),manifest[4].preview);
+  h.api.openLightbox(0);
+  assert.equal(h.api.lightbox.video.getAttribute("poster"),null);
+  h.api.closeLightbox();
+  h.api.renderPhoto(0);
+  assert.equal(h.api.featured.video.getAttribute("poster"),null);
 });

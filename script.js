@@ -316,6 +316,7 @@ class Viewer {
     this.photo = null;
     this.video.pause();
     this.video.removeAttribute("src");
+    this.video.removeAttribute("poster");
     this.video.load();
     if (this.objectUrl) URL.revokeObjectURL(this.objectUrl);
     this.objectUrl = null;
@@ -338,10 +339,13 @@ class Viewer {
     this.button.hidden = !(photo.motion || isVideo(photo));
     this.video.muted = this.video.defaultMuted = !isVideo(photo);
     this.video.controls = isVideo(photo);
-    this.video.preload = isVideo(photo) ? "metadata" : "none";
+    this.video.preload = "none";
     if (isVideo(photo)) {
       if (this.image.id === "featuredImage") setGalleryAmbient();
       this.image.removeAttribute("src");
+      // Reuse the same cached thumbnail as the filmstrip/archive, even while
+      // the video metadata is loading. Do not fetch a frame from the video.
+      if (photo.preview) this.video.setAttribute("poster", photo.preview);
       this.video.src = photo.src;
       this.showVideo();
       afterPaint();
