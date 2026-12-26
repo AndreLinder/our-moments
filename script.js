@@ -31,11 +31,12 @@ function captureDate(photo) {
   return parseDate(photo.date) || (photo.added === "1970-01-01" ? null : parseDate(photo.added));
 }
 
-// Both viewers share one chronology. Preserve the server's newest-upload
-// order when capture dates are equal or unknown.
+// Both viewers show photos first, then videos, newest capture date first
+// within each type. Preserve server order for equal or unknown dates.
 function chronologicalOrder(items) {
   return items.map((photo, index) => ({ photo, index, time: captureDate(photo)?.getTime() ?? -Infinity }))
-    .sort((a, b) => b.time - a.time || a.index - b.index)
+    .sort((a, b) => Number(isVideo(a.photo)) - Number(isVideo(b.photo)) ||
+      b.time - a.time || a.index - b.index)
     .map(item => item.photo);
 }
 
@@ -650,7 +651,7 @@ function renderCollections() {
   });
   const ordered = photos.map((photo, index) => ({ index, photo, date: captureDate(photo) }));
   archiveOrder = ordered.map(item => item.index);
-  let previousMonth;
+  let previousMonth, previousVideo;
   function divider(text) {
     const heading = document.createElement("h3");
     heading.className = "date-divider";
@@ -658,6 +659,12 @@ function renderCollections() {
     archive.appendChild(heading);
   }
   ordered.forEach(({ photo, index, date }, position) => {
+    const video = isVideo(photo);
+    if (video && previousVideo === false) {
+      divider("Видео");
+      previousMonth = undefined;
+    }
+    previousVideo = video;
     const monthKey = date ? date.getFullYear() + "-" + date.getMonth() : "unknown";
     if (monthKey !== previousMonth) {
       divider(date ? monthFormatter.format(date) : "Дата неизвестна");

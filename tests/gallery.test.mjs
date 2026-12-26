@@ -260,18 +260,18 @@ test("both video viewers use the existing thumbnail as poster and clear it for s
   assert.equal(h.api.featured.video.getAttribute("poster"),null);
 });
 
-test("both viewers and filmstrip share capture chronology despite a different upload order", async () => {
+test("both viewers and filmstrip show photos first, then videos, despite mixed upload order", async () => {
   const unknown={...manifest[3],added:"1970-01-01"};
   const video={...manifest[4],added:"2026-12-15"};
   const h=harness({items:[manifest[2],video,manifest[1],unknown,manifest[0]]});
   await until(()=>h.api.featured.photoReady);
-  const expected=["thumb-a","thumb-video","thumb-b","thumb-c","thumb-d"];
+  const expected=["thumb-a","thumb-b","thumb-c","thumb-d","thumb-video"];
   const row=h.elements.get("thumbnailRow");
   assert.deepEqual(row.children.map(b=>b.firstElementChild.dataset.src),expected);
   assert.deepEqual(Array.from(h.api.archiveOrder),[0,1,2,3,4]);
   const grid=h.elements.get("photoGrid");
   assert.deepEqual(grid.children.filter(e=>e.tagName==="H3").map(e=>e.textContent),
-    ["декабрь 2026 г.","ноябрь 2026 г.","Дата неизвестна"]);
+    ["декабрь 2026 г.","ноябрь 2026 г.","Дата неизвестна","Видео","декабрь 2026 г."]);
   assert.deepEqual(grid.children.filter(e=>e.tagName==="BUTTON").map(b=>b.firstElementChild.dataset.src),expected);
   for(let position=0;position<expected.length;position++){
     h.api.renderPhoto(position);
@@ -287,4 +287,18 @@ test("chronology preserves the original order for equal and unknown dates", asyn
     {name:"unknown-b",date:"invalid"},{name:"equal-b",date:"2026:12:10 12:00:00"},{name:"newest",added:"2026-12-22"}];
   assert.deepEqual(Array.from(h.api.chronologicalOrder(records),x=>x.name),
     ["newest","equal-a","equal-b","unknown-a","unknown-b"]);
+});
+
+test("each media type uses EXIF before added date, with unknown dates last within its type", async () => {
+  const h=harness();await until(()=>h.api.featured.photoReady);
+  const records=[
+    {name:"video-old",type:"video", date:"2026:10:01 12:00:00", added:"2026-12-26"},
+    {name:"photo-unknown",type:"photo"},
+    {name:"video-new",type:"video", added:"2026-12-25"},
+    {name:"motion",type:"photo",motion:"motion",date:"2026:11:01 12:00:00",added:"2026-12-26"},
+    {name:"photo-new",type:"photo",added:"2026-12-01"},
+    {name:"video-unknown",type:"video",date:"invalid"},
+  ];
+  assert.deepEqual(Array.from(h.api.chronologicalOrder(records),x=>x.name),
+    ["photo-new","motion","photo-unknown","video-new","video-old","video-unknown"]);
 });
