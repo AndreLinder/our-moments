@@ -314,10 +314,16 @@ class Viewer {
         (this.image.id === "featuredImage" && !$("intro").classList.contains("is-opened")) ||
         window.matchMedia("(prefers-reduced-motion: reduce)").matches || !this.button.animate) return;
     this.motionPulseShown = true;
+    // Keep the gallery's positioning translation outside the scale so the
+    // button grows equally in all directions around its own center.
+    const position = this.image.id === "featuredImage" ? "translate(-50%, -50%) " : "";
+    const keyframe = scale => ({
+      transform: position + "scale(" + scale + ")",
+      transformOrigin: "center center",
+      easing: "ease-in-out"
+    });
     this.motionPulse = this.button.animate([
-      { scale: "1", easing: "ease-in-out" },
-      { scale: "1.13", easing: "ease-in-out" },
-      { scale: "1" }
+      keyframe(1), keyframe(1.13), keyframe(1)
     ], { duration: 560, delay: 120, iterations: 2 });
   }
 

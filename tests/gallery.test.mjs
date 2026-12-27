@@ -323,7 +323,9 @@ test("Motion button pulses twice only when a fresh Motion still becomes visible"
   h.elements.get("intro").emit("animationend",{animationName:"albumPageTurn"});
   assert.equal(featured.animations.length,1);
   assert.equal(featured.animations[0].options.iterations,2);
-  assert.deepEqual(Array.from(featured.animations[0].frames,f=>f.scale),["1","1.13","1"]);
+  assert.deepEqual(Array.from(featured.animations[0].frames,f=>f.transform),
+    ["translate(-50%, -50%) scale(1)","translate(-50%, -50%) scale(1.13)","translate(-50%, -50%) scale(1)"]);
+  assert(featured.animations[0].frames.every(f=>f.transformOrigin==="center center"));
   h.api.featured.pulseMotionButton();
   assert.equal(featured.animations.length,1); // original/duplicate paint
   h.api.renderPhoto(1);
@@ -340,6 +342,9 @@ test("Motion button pulses twice only when a fresh Motion still becomes visible"
   await until(()=>h.api.lightbox.photoReady);
   assert.equal(lightbox.animations.length,1);
   assert.equal(lightbox.animations[0].options.iterations,2);
+  assert.deepEqual(Array.from(lightbox.animations[0].frames,f=>f.transform),
+    ["scale(1)","scale(1.13)","scale(1)"]);
+  assert(lightbox.animations[0].frames.every(f=>f.transformOrigin==="center center"));
   h.api.openLightbox(1);
   assert.equal(lightbox.animations[0].cancelled,true);
   await until(()=>h.api.lightbox.photoReady);
