@@ -13,7 +13,7 @@ const manifest = [
 ];
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function until(predicate) { for (let i=0;i<100;i++){ if (predicate()) return; await delay(5); } throw new Error("Timed out"); }
-function harness({ blockedCanvas = false, items = manifest } = {}) {
+function harness({ blockedCanvas = false, items = manifest, reducedMotion = true } = {}) {
   const network = [], blobs = [], revoked = [];
   class Element {
     constructor(tag = "div", id = "") {
@@ -32,9 +32,11 @@ function harness({ blockedCanvas = false, items = manifest } = {}) {
     }
     get firstElementChild() { return this.children[0]; }
     appendChild(child) { if (child.tagName === "FRAGMENT") this.children.push(...child.children); else this.children.push(child); return child; }
+    append(child) { this.appendChild(child); }
+    remove() {}
     replaceChildren(...children) { this.children = []; children.forEach(c => this.appendChild(c)); }
     addEventListener(name, fn) { (this.events[name] ||= []).push(fn); }
-    emit(name) { for (const fn of this.events[name] || []) fn({ target: this }); }
+    emit(name, extra = {}) { for (const fn of this.events[name] || []) fn({ target: this, ...extra }); }
     setAttribute(name, value) { this.attributes[name] = value; }
     getAttribute(name) { return this.attributes[name] ?? null; }
     removeAttribute(name) { delete this.attributes[name]; }
@@ -61,6 +63,14 @@ function harness({ blockedCanvas = false, items = manifest } = {}) {
       const tag = /Image$/.test(id) ? "img" : /Video$/.test(id) ? "video" : "div";
       const item = new Element(tag,id);
       item.parentElement = new Element();
+      if (/motionToggle/i.test(id)) {
+        item.animations = [];
+        item.animate = (frames, options) => {
+          const animation = { frames, options, cancelled: false, cancel() { this.cancelled = true; } };
+          item.animations.push(animation);
+          return animation;
+        };
+      }
       elements.set(id,item);
     }
     return elements.get(id);
@@ -86,9 +96,10 @@ function harness({ blockedCanvas = false, items = manifest } = {}) {
   class Observer { constructor(callback) { this.callback=callback; } observe() {} unobserve() {} }
   const fakeUrl = { createObjectURL(blob) { const url="blob:"+blobs.length; blobs.push(blob);return url; }, revokeObjectURL(url) { revoked.push(url); } };
   const ctx=vm.createContext({
-    document, window: { ResizeObserver: Observer, IntersectionObserver: Observer, matchMedia: () => ({ matches: true }) }, ResizeObserver: Observer, IntersectionObserver: Observer,
+    document, window: { ResizeObserver: Observer, IntersectionObserver: Observer, matchMedia: () => ({ matches: reducedMotion }) }, ResizeObserver: Observer, IntersectionObserver: Observer,
     Image: class extends Element { constructor(){super("img");} },
     URL:fakeUrl, Intl, AbortController, DOMException, Blob, console, setTimeout, clearTimeout,
+    getComputedStyle: () => ({ border: "", borderRadius: "", opacity: "1" }),
     fetch: async (url,{signal}={}) => {
       if(url==="/api/cover") return {ok:true,json:async()=>null};
       if(url==="/api/photos") return {ok:true,json:async()=>structuredClone(items)};
@@ -301,4 +312,48 @@ test("each media type uses EXIF before added date, with unknown dates last withi
   ];
   assert.deepEqual(Array.from(h.api.chronologicalOrder(records),x=>x.name),
     ["photo-new","motion","photo-unknown","video-new","video-old","video-unknown"]);
+});
+
+test("Motion button pulses twice only when a fresh Motion still becomes visible", async () => {
+  const h=harness({reducedMotion:false});
+  await until(()=>h.api.featured.photoReady);
+  const featured=h.api.featured.button, lightbox=h.api.lightbox.button;
+  assert.equal(featured.animations.length,0); // behind the cover
+  h.api.openAlbum();
+  h.elements.get("intro").emit("animationend",{animationName:"albumPageTurn"});
+  assert.equal(featured.animations.length,1);
+  assert.equal(featured.animations[0].options.iterations,2);
+  assert.deepEqual(Array.from(featured.animations[0].frames,f=>f.scale),["1","1.13","1"]);
+  h.api.featured.pulseMotionButton();
+  assert.equal(featured.animations.length,1); // original/duplicate paint
+  h.api.renderPhoto(1);
+  assert.equal(featured.animations[0].cancelled,true);
+  await until(()=>h.api.featured.photoReady);
+  assert.equal(featured.animations.length,2);
+  await h.api.featured.toggle();
+  assert.equal(featured.animations[1].cancelled,true);
+  h.api.renderPhoto(2); // ordinary photo
+  await until(()=>h.api.featured.photoReady);
+  h.api.renderPhoto(4); // ordinary video
+  assert.equal(featured.animations.length,2);
+  h.api.openLightbox(0);
+  await until(()=>h.api.lightbox.photoReady);
+  assert.equal(lightbox.animations.length,1);
+  assert.equal(lightbox.animations[0].options.iterations,2);
+  h.api.openLightbox(1);
+  assert.equal(lightbox.animations[0].cancelled,true);
+  await until(()=>h.api.lightbox.photoReady);
+  assert.equal(lightbox.animations.length,2);
+  h.api.closeLightbox();
+  assert.equal(lightbox.animations[1].cancelled,true);
+});
+
+test("Motion button respects reduced-motion settings", async () => {
+  const h=harness();await until(()=>h.api.featured.photoReady);
+  h.api.openAlbum();
+  h.elements.get("intro").emit("animationend",{animationName:"albumPageTurn"});
+  h.api.openLightbox(0);
+  await until(()=>h.api.lightbox.photoReady);
+  assert.equal(h.api.featured.button.animations.length,0);
+  assert.equal(h.api.lightbox.button.animations.length,0);
 });

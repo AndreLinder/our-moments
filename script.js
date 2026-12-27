@@ -159,6 +159,8 @@ class Viewer {
     this.togglePending = false;
     this.photoReady = false;
     this.framePainted = false;
+    this.motionPulse = null;
+    this.motionPulseShown = false;
     this.snapshot = null;
     this.fade = null;
     this.snapshotFade = null;
@@ -305,8 +307,29 @@ class Viewer {
     }).catch(() => {});
   }
 
+  // Announce a newly visible Motion Photo without moving its centered control.
+  pulseMotionButton() {
+    if (this.motionPulseShown || !this.framePainted || !this.photo?.motion ||
+        isVideo(this.photo) || this.button.hidden || this.togglePending || !this.video.paused || !this.canPrefetch() ||
+        (this.image.id === "featuredImage" && !$("intro").classList.contains("is-opened")) ||
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches || !this.button.animate) return;
+    this.motionPulseShown = true;
+    this.motionPulse = this.button.animate([
+      { scale: "1", easing: "ease-in-out" },
+      { scale: "1.13", easing: "ease-in-out" },
+      { scale: "1" }
+    ], { duration: 560, delay: 120, iterations: 2 });
+  }
+
+  stopMotionPulse() {
+    this.motionPulse?.cancel();
+    this.motionPulse = null;
+  }
+
   reset(keepSnapshot = false) {
     this.generation++;
+    this.stopMotionPulse();
+    this.motionPulseShown = false;
     this.clearTransition(keepSnapshot);
     this.framePainted = false;
     clearTimeout(this.originalTimer);
@@ -377,6 +400,7 @@ class Viewer {
         painted = true;
         if (image.id === "featuredImage") setGalleryAmbient(image);
         this.revealFrame();
+        this.pulseMotionButton();
         afterPaint();
       }
     };
@@ -456,6 +480,7 @@ class Viewer {
   }
 
   suspendMotion() {
+    this.stopMotionPulse();
     this.motionController?.abort();
     if (this.photo && !this.video.paused) {
       this.video.pause();
@@ -489,6 +514,7 @@ class Viewer {
   async toggle() {
     const photo = this.photo;
     if (!photo || this.togglePending || (!isVideo(photo) && !this.framePainted)) return;
+    this.stopMotionPulse();
     if (this.fade) this.clearTransition();
     const video = this.video;
     if (isVideo(photo)) {
@@ -755,6 +781,7 @@ function openAlbum() {
     $("gallery").scrollIntoView({ behavior: "auto", block: "start" });
     startThumbnailObservers();
     centerActiveThumbnail();
+    featured.pulseMotionButton();
     featured.prefetchMotion();
     warmNext(galleryOrder, current, featured, featured.generation);
   };
