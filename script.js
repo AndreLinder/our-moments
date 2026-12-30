@@ -5,6 +5,21 @@ const captureFormatter = new Intl.DateTimeFormat("ru-RU", {
 });
 const monthFormatter = new Intl.DateTimeFormat("ru-RU", { month: "long", year: "numeric" });
 const isVideo = photo => photo?.type === "video";
+
+// Use vector shapes, not font glyphs/emoji, for identical media controls.
+function setPlaybackIcon(element, playing = false) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+  const path = document.createElementNS(ns, "path");
+  path.setAttribute("fill", "currentColor");
+  path.setAttribute("d", playing ? "M7 5H10.5V19H7ZM13.5 5H17V19H13.5Z" : "M8 5L19 12 8 19Z");
+  svg.appendChild(path);
+  element.replaceChildren(svg);
+}
+
 const wrapIndex = (index, length) => ((index % length) + length) % length;
 let photos = [], galleryOrder = [], archiveOrder = [], albumOpened = false;
 let current = 0, archivePosition = 0;
@@ -175,16 +190,16 @@ class Viewer {
     this.button.addEventListener("click", () => this.toggle());
     this.video.addEventListener("playing", () => {
       if (!this.photo || !this.video.getAttribute("src")) return;
-      this.button.textContent = "Ⅱ";
+      setPlaybackIcon(this.button, true);
       this.showVideo();
       this.setLoading(false);
     });
     this.video.addEventListener("pause", () => {
-      if (this.photo && this.video.getAttribute("src")) this.button.textContent = "▶";
+      if (this.photo && this.video.getAttribute("src")) setPlaybackIcon(this.button);
     });
     this.video.addEventListener("ended", () => {
       if (!this.photo) return;
-      this.button.textContent = "▶";
+      setPlaybackIcon(this.button);
       if (!isVideo(this.photo)) {
         this.video.currentTime = 0;
         this.showStill();
@@ -359,7 +374,7 @@ class Viewer {
     if (this.objectUrl) URL.revokeObjectURL(this.objectUrl);
     this.objectUrl = null;
     this.setLoading(false);
-    this.button.textContent = "▶";
+    setPlaybackIcon(this.button);
     this.video.classList.remove("visible", "motion-playing", "motion-framed");
     this.video.style.display = "none";
   }
@@ -550,7 +565,7 @@ class Viewer {
         return;
       }
       this.showVideo();
-      this.button.textContent = "Ⅱ";
+      setPlaybackIcon(this.button, true);
     } catch (error) {
       if (this.valid(generation)) {
         if (error.name !== "AbortError") console.warn("Motion Photo:", error);
@@ -707,7 +722,7 @@ function renderCollections() {
     if (photo.motion || isVideo(photo)) {
       const marker = document.createElement("span");
       marker.className = "grid-motion";
-      marker.textContent = "▶";
+      setPlaybackIcon(marker);
       button.appendChild(marker);
     }
     button.addEventListener("click", () => openLightbox(position));

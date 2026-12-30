@@ -92,6 +92,7 @@ function harness({ blockedCanvas = false, items = manifest, reducedMotion = true
     }
     return element;
   };
+  document.createElementNS = (ns, tag) => Object.assign(new Element(tag), { namespaceURI: ns });
   document.createDocumentFragment = () => new Element("fragment");
   class Observer { constructor(callback) { this.callback=callback; } observe() {} unobserve() {} }
   const fakeUrl = { createObjectURL(blob) { const url="blob:"+blobs.length; blobs.push(blob);return url; }, revokeObjectURL(url) { revoked.push(url); } };
@@ -361,4 +362,33 @@ test("Motion button respects reduced-motion settings", async () => {
   await until(()=>h.api.lightbox.photoReady);
   assert.equal(h.api.featured.button.animations.length,0);
   assert.equal(h.api.lightbox.button.animations.length,0);
+});
+
+test("play and pause use identical SVG paths across both viewers and the archive marker", async () => {
+  const h=harness();await until(()=>h.api.featured.photoReady);
+  const play="M8 5L19 12 8 19Z", pause="M7 5H10.5V19H7ZM13.5 5H17V19H13.5Z";
+  function checkIcon(element, path) {
+    const svg=element.firstElementChild;
+    assert.equal(svg.tagName,"SVG");
+    assert.equal(svg.namespaceURI,"http://www.w3.org/2000/svg");
+    assert.equal(svg.getAttribute("viewBox"),"0 0 24 24");
+    assert.equal(svg.getAttribute("aria-hidden"),"true");
+    assert.equal(svg.firstElementChild.getAttribute("d"),path);
+    assert.equal(svg.firstElementChild.getAttribute("fill"),"currentColor");
+  }
+  const featured=h.api.featured, lightbox=h.api.lightbox;
+  checkIcon(featured.button,play);
+  const card=h.elements.get("photoGrid").children.find(e=>e.tagName==="BUTTON");
+  checkIcon(card.children[1],play);
+  h.api.openAlbum();
+  await featured.toggle();checkIcon(featured.button,pause);
+  await featured.toggle();checkIcon(featured.button,play);
+  h.api.openLightbox(0);await until(()=>lightbox.photoReady);
+  checkIcon(lightbox.button,play);
+  await lightbox.toggle();checkIcon(lightbox.button,pause);
+  lightbox.video.ended=true;lightbox.video.emit("ended");
+  checkIcon(lightbox.button,play);
+  h.api.closeLightbox();
+  h.api.renderPhoto(4);checkIcon(featured.button,play);
+  await featured.toggle();checkIcon(featured.button,pause);
 });
