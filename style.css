@@ -147,7 +147,7 @@ h1, h2 { font-weight: 400; letter-spacing: -.055em; }
 .motion-indicator > svg, .grid-motion > svg { display: block; width: 18px; height: 18px; flex: none; }
 .grid-motion > svg { width: 14px; height: 14px; }
 .motion-indicator.is-loading { pointer-events: none; }
-.motion-indicator.is-loading > svg { display: none; }
+.motion-indicator.is-loading > svg { display: none !important; }
 .motion-indicator.is-loading::after {
   content: ""; display: block; width: 15px; height: 15px;
   border: 1.5px solid rgba(255,255,255,.28); border-top-color: #fff;

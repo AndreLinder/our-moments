@@ -17,6 +17,11 @@ function setPlaybackIcon(element, playing = false) {
   path.setAttribute("fill", "currentColor");
   path.setAttribute("d", playing ? "M7 5H10.5V19H7ZM13.5 5H17V19H13.5Z" : "M8 5L19 12 8 19Z");
   svg.appendChild(path);
+  // A freshly swapped icon must also stay hidden while loading.
+  if (element.classList.contains("is-loading")) {
+    svg.setAttribute("hidden", "");
+    svg.style.display = "none";
+  }
   element.replaceChildren(svg);
 }
 
@@ -216,6 +221,12 @@ class Viewer {
 
   setLoading(loading) {
     this.button.classList.toggle("is-loading", loading);
+    const icon = this.button.firstElementChild;
+    if (icon) {
+      if (loading) icon.setAttribute("hidden", "");
+      else icon.removeAttribute("hidden");
+      icon.style.display = loading ? "none" : "";
+    }
     this.button.disabled = loading;
     this.button.setAttribute("aria-label", loading ? "Загрузка движения" : "Воспроизвести или приостановить");
   }

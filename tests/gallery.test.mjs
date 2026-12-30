@@ -392,3 +392,31 @@ test("play and pause use identical SVG paths across both viewers and the archive
   h.api.renderPhoto(4);checkIcon(featured.button,play);
   await featured.toggle();checkIcon(featured.button,pause);
 });
+
+test("loading hides the SVG completely until playback starts on both viewers", async () => {
+  const h=harness();await until(()=>h.api.featured.photoReady);
+  h.api.openAlbum();
+  const featured=h.api.featured, lightbox=h.api.lightbox;
+  function hidden(viewer) {
+    assert(viewer.button.classList.contains("is-loading"));
+    assert.equal(viewer.button.firstElementChild.getAttribute("hidden"),"");
+    assert.equal(viewer.button.firstElementChild.style.display,"none");
+  }
+  function visible(viewer) {
+    assert(!viewer.button.classList.contains("is-loading"));
+    assert.equal(viewer.button.firstElementChild.getAttribute("hidden"),null);
+    assert.equal(viewer.button.firstElementChild.style.display,"");
+  }
+  let playing=featured.toggle();
+  hidden(featured);
+  // Even if the icon switches before the loading indicator is cleared.
+  featured.video.emit("pause"); // only updates when a media src exists
+  await playing;
+  visible(featured);
+  h.api.openLightbox(1);await until(()=>lightbox.photoReady);
+  playing=lightbox.toggle();
+  hidden(lightbox);
+  await playing;
+  visible(lightbox);
+  h.api.closeLightbox();
+});
